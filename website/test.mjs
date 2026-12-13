@@ -63,6 +63,8 @@ try {
     assert.equal(await page.textContent("#state"), "Ready");
     assert.deepEqual(errors, []);
   }
+  const hosted = process.argv.includes("--hosted");
+  const deployment = hosted && process.env.SITE_URL;
   if (process.argv.includes("--dev")) {
     fixture = await mkdtemp(join(tmpdir(), "linecart-model-"));
     await cp("../src/linekart/urdf", fixture, { recursive: true });
@@ -73,10 +75,11 @@ try {
       server: { host: "127.0.0.1" },
     });
     await server.listen();
-  } else {
+  } else if (!deployment) {
     server = await preview({ preview: { host: "127.0.0.1" } });
   }
-  await page.goto(server.resolvedUrls.local[0]);
+  const site = deployment || server.resolvedUrls.local[0];
+  await page.goto(site);
   await page.waitForSelector("#parts img[src]");
   const expectedLinks = [
     "base_link",
@@ -192,8 +195,12 @@ try {
     "Passed: all sidebar and mesh selections, routes, theme, simulation and controls",
   );
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto(pathToFileURL(resolve("index.html")).href);
-  await page.waitForURL("**/LineCart.html");
+  if (hosted) {
+    await page.goto(site);
+  } else {
+    await page.goto(pathToFileURL(resolve("index.html")).href);
+    await page.waitForURL("**/LineCart.html");
+  }
   await page.waitForSelector("#parts img[src]");
   assert.equal(
     await page.evaluate(() => document.documentElement.scrollWidth),
@@ -201,7 +208,7 @@ try {
   );
   await verifyDetails("5 kg", "teal", "#0A8585");
   await verifySimulation();
-  console.log("Passed: portable build, mobile layout and simulation");
+  console.log("Passed: mobile layout and simulation", hosted ? site : "portable build");
 } finally {
   await browser.close();
   await server?.close();

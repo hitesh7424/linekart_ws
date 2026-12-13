@@ -5,6 +5,7 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build && node offline.mjs",
+    "build:vercel": "sh build-vercel.sh",
     "preview": "vite preview",
     "test": "node test.mjs"
   },

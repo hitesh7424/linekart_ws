@@ -1,6 +1,6 @@
 import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
-import { dirname, resolve } from "node:path";
+import { basename, dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const model = fileURLToPath(
@@ -11,9 +11,12 @@ const model = fileURLToPath(
 export function descriptionPlugin(file = model) {
   const id = "\0virtual:linecart";
   const rosXacro = `/opt/ros/${process.env.ROS_DISTRO || "lyrical"}/bin/xacro`;
-  const command = existsSync(rosXacro) ? rosXacro : "xacro";
+  const command = process.env.XACRO_EXECUTABLE
+    ? resolve(process.env.XACRO_EXECUTABLE)
+    : existsSync(rosXacro) ? rosXacro : "xacro";
   const expand = (...args) =>
-    execFileSync(command, [...args, file], {
+    execFileSync(command, [...args, basename(file)], {
+      cwd: dirname(file),
       encoding: "utf8",
       timeout: 10000,
       maxBuffer: 16 * 1024 * 1024,

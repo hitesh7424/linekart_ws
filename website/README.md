@@ -27,3 +27,18 @@ Edit `../src/linekart/urdf/linekart.urdf.xacro` while `npm run dev` is running. 
 `simulation.js` builds MJCF from the expanded URDF masses, visual dimensions, wheel axes and placements. MuJoCo computes inertia from the uniform solid shapes and masses. It combines the fixed chassis and caster components into one body. Custom URDF inertia tensors and centre-of-mass offsets are not imported. The simulation assumes the existing five physical link names and shapes. New visual links require separate physics definitions to affect the simulation. The fixed caster ball slides with low friction.
 
 The controller uses the simulated axle pose to steer around an ellipse. It has no line sensor input, ROS graph connection or hardware interface. The readouts come from MuJoCo state at a 2 ms physics timestep.
+
+## Vercel hosting
+
+The GitHub integration can use `website/` as its root directory with the Vite preset. Enable access to files outside the root directory so that Vite can read `src/linekart/urdf/`. The repository root also works with the Other preset. Both configurations run `npm run build:vercel` in `website/`.
+
+The build installs Xacro into an isolated Python environment and expands the robot model from that commit. Only the static Vite output is published. The viewer and MuJoCo run in the browser. Push changes to the connected production branch to update the public model. Local edits only affect the development server until a new deployment is built.
+
+For a CLI deployment, run these commands from the repository root and choose the intended Vercel account and project when prompted.
+
+```sh
+npx vercel login
+npx vercel deploy --prod
+```
+
+To test the published site in Chrome, set `SITE_URL` to the deployment URL and run `npm --prefix website test -- --hosted`. Without `SITE_URL`, the same test serves the local static build.

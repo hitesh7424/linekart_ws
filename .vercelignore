@@ -1,0 +1,16 @@
+# Only send the website and the model it expands.
+/*
+!/vercel.json
+!/src/
+/src/*
+!/src/linekart/
+/src/linekart/*
+!/src/linekart/urdf/
+!/website/
+/website/node_modules/
+/website/dist/
+/website/.env*
+/website/.vercel/
+/website/test.mjs
+/website/README.md
+/website/offline.mjs
