@@ -1,4 +1,7 @@
 import * as T from 'three'
+import cvReady from '@techstark/opencv-js'
+import { parameters } from 'virtual:linecart'
+import { createCamera } from './camera.js'
 import loadMujoco from '@mujoco/mujoco'
 import { loadWorld, worlds } from './worlds.js'
 import { parts } from './model.js'
@@ -46,50 +49,10 @@ function modelXML({ timestep, collisions }) {
   </mujoco>`
 }
 
-// Pure pursuit on the centre line of the SDF tape, projected onto the ground.
-function controller(path) {
-  if (path.length < 3) return () => 0
-  const segments = path.map((start, i) => {
-    const end = path[(i + 1) % path.length]
-    const direction = end.clone().sub(start)
-    return { start, direction: direction.normalize(), length: start.distanceTo(end) }
-  })
-  const point = new T.Vector2()
-  return (x, y, yaw, speed) => {
-    let nearest = Infinity,
-      index = 0,
-      along = 0
-    for (const [i, { start, direction, length }] of segments.entries()) {
-      point.set(x, y).sub(start)
-      const t = T.MathUtils.clamp(point.dot(direction), 0, length)
-      const distance = point.addScaledVector(direction, -t).lengthSq()
-      if (distance < nearest) {
-        nearest = distance
-        index = i
-        along = t
-      }
-    }
-    along += 0.18
-    for (let i = 0; i < segments.length && along > segments[index].length; i++) {
-      along -= segments[index].length
-      index = (index + 1) % segments.length
-    }
-    const { start, direction } = segments[index]
-    point.copy(start).addScaledVector(direction, along)
-    const dx = point.x - x,
-      dy = point.y - y
-    const lateral = dy * Math.cos(yaw) - dx * Math.sin(yaw)
-    return (2 * speed * lateral * offset) / Math.max(0.001, dx * dx + dy * dy)
-  }
-}
-
 function showCourse(path) {
   const map = $('#course')
   const follows = path.length >= 3
-  $('#drive-mode').textContent = follows ? 'Line following' : 'Straight drive'
-  $('#drive-info').textContent = follows
-    ? 'The controller uses the simulated axle position to follow the tape.'
-    : 'No tape in this world. Both wheels run at the same target speed.'
+  $('#drive-mode').textContent = 'Camera PID'
   map.toggleAttribute('hidden', !follows)
   if (!follows) return
   const bounds = new T.Box2().setFromPoints(path).expandByScalar(0.3)
@@ -100,17 +63,43 @@ function showCourse(path) {
 }
 
 export async function createSimulation(refresh) {
-  const mj = await loadMujoco()
+  const [mj, cv] = await Promise.all([loadMujoco(), cvReady])
+  const camera = createCamera(cv, refresh)
   const track = new T.Group()
   const picker = $('#world'),
     marker = $('#course circle')
-  let model, data, timestep, steer
+  let model, data, timestep, nextFrame
   const play = $('#play'),
     reset = $('#restart'),
     slider = $('#throttle')
   let running = false,
     distance = 0,
     elapsed = 0
+  slider.min = parameters.min_linear_vel
+  slider.max = Math.max(Number(slider.max), parameters.max_linear_vel)
+  slider.value = parameters.max_linear_vel
+  slider.disabled = false
+  slider.oninput = () => {
+    $('#target').textContent = Number(slider.value).toFixed(2) + ' m/s'
+  }
+  slider.oninput()
+
+  function drive() {
+    const { linear, angular } = camera.capture(data.qpos, data.time, Number(slider.value))
+    data.ctrl[0] = (linear - angular * offset) / radius
+    data.ctrl[1] = (linear + angular * offset) / radius
+  }
+
+  function restart() {
+    mj.mj_resetData(model, data)
+    distance = elapsed = 0
+    nextFrame = camera.period
+    camera.reset(track.children)
+    drive()
+    pause()
+    refresh()
+  }
+
   function pause() {
     running = false
     if (!data) return
@@ -137,11 +126,12 @@ export async function createSimulation(refresh) {
       model = mj.MjModel.from_xml_string(modelXML(world))
       data = new mj.MjData(model)
       track.add(...world.visuals)
-      steer = controller(world.path)
       showCourse(world.path)
+      restart()
       play.disabled = reset.disabled = false
-      pause()
     } catch (error) {
+      console.error(error)
+      camera.reset([])
       $('#state').textContent = 'Unavailable'
       $('#course').setAttribute('hidden', '')
       $('#drive-mode').textContent = 'World unavailable'
@@ -166,24 +156,13 @@ export async function createSimulation(refresh) {
     $('#state').textContent = 'Running'
     refresh()
   }
-  reset.onclick = () => {
-    mj.mj_resetData(model, data)
-    distance = elapsed = 0
-    pause()
-    refresh()
-  }
-  slider.oninput = () => {
-    $('#target').textContent = Number(slider.value).toFixed(2) + ' m/s'
-  }
+  reset.onclick = restart
 
-  function step(speed) {
-    const q = data.qpos
-    const yaw = Math.atan2(2 * (q[3] * q[6] + q[4] * q[5]), 1 - 2 * (q[5] ** 2 + q[6] ** 2))
-    const x = q[0] + axle * Math.cos(yaw),
-      y = q[1] + axle * Math.sin(yaw)
-    const turn = steer(x, y, yaw, speed)
-    data.ctrl[0] = (speed - turn) / radius
-    data.ctrl[1] = (speed + turn) / radius
+  function step() {
+    if (data.time + 1e-9 >= nextFrame) {
+      drive()
+      nextFrame += camera.period
+    }
     mj.mj_step(model, data)
     distance += Math.hypot(data.qvel[0], data.qvel[1]) * timestep
   }
@@ -201,10 +180,9 @@ export async function createSimulation(refresh) {
         return
       }
       if (running) {
-        const speed = Number(slider.value)
         elapsed += dt
         while (elapsed >= timestep) {
-          step(speed)
+          step()
           elapsed -= timestep
         }
       }

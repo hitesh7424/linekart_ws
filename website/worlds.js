@@ -54,7 +54,12 @@ function collisionXML(node, shape) {
 
 function mesh({ type, size, position, rotation, color }) {
   const [w, d, h] = size.map((n) => 1000 * n)
-  const geometry = type === 'plane' ? new T.PlaneGeometry(w, d) : new T.BoxGeometry(w, d, h)
+  // Subdivide large ground triangles to keep the millimetre-thick tape visible
+  // at grazing angles from the onboard camera.
+  const divisions = (length) => Math.min(100, Math.ceil(length / 2000))
+  const geometry = type === 'plane'
+    ? new T.PlaneGeometry(w, d, divisions(w), divisions(d))
+    : new T.BoxGeometry(w, d, h)
   const [r, g, b, opacity] = color
   const material = new T.MeshLambertMaterial({
     color: new T.Color().setRGB(r, g, b, T.SRGBColorSpace),

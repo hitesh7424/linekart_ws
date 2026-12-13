@@ -392,6 +392,7 @@ export function createViewer(select) {
         line.computeLineDistances()
       })
     }
+    if (simMode && viewport.classList.contains('onboard')) return
     renderer.render(scene, camera)
     overlays()
   }

@@ -32,11 +32,19 @@ Live Simulation discovers `.sdf` and `.world` files directly in `../src/linekart
 
 `simulation.js` builds MJCF from the expanded URDF masses, visual dimensions, wheel axes and placements. MuJoCo computes inertia from the uniform solid shapes and masses. It combines the fixed chassis and caster components into one body. Custom URDF inertia tensors and centre-of-mass offsets are not imported. The simulation assumes the existing five physical link names and shapes. New visual links require separate physics definitions to affect the simulation. The fixed caster ball slides with low friction.
 
-The controller steers from the simulated axle pose along the ordered visual box strips in the `line_track` model. The strips form a closed loop starting along +X. The map uses the same path. Without a track the wheels drive straight. The velocity actuators use a simulated torque limit of 0.35 N·m per wheel for the bridge. There is no line sensor input, ROS graph connection or hardware interface. Both supplied worlds use a 1 ms timestep.
+## Camera and line following
+
+Live Simulation starts in Orbit. Normal shows the simulated front camera. Debug marks the region of interest, image centre, detected centroid, and commanded linear and angular speeds in m/s and rad/s. All views use the same camera frames to drive the robot.
+
+`camera.js` uses the camera mount, image dimensions, horizontal field of view, clipping planes and update rate from the expanded Xacro. It renders the SDF visuals from the moving robot at 30 Hz of simulation time. The camera reads pixels directly in the browser, so Gazebo lighting and ROS image compression may produce different results.
+
+`line-follower.js` ports the image processing and PID control from `../src/linekart/linekart/control/line_follower.py`. OpenCV.js converts the cropped image to grayscale, blurs, thresholds, opens and closes the mask, then finds the largest qualifying external contour. The centroid error controls steering and speed. The map is for display only. Losing the line triggers a timed search in the last known direction when available. The robot stays stopped on the empty world.
+
+The Vite plugin reads `../src/linekart/configs/line_follower.yaml` for the gains, detection parameters and velocity limits. The max speed slider overrides the configured maximum for the session. Changes to the Python algorithm need corresponding changes to the browser port. No ROS node or hardware is connected. The simulated velocity actuators have a torque limit of 0.35 N·m per wheel. Both provided worlds use a 1 ms timestep.
 
 ## Vercel hosting
 
-The GitHub integration can use `website/` as its root directory with the Vite preset. Enable access to files outside the root directory so that Vite can read `src/linekart/urdf/` and `src/linekart/worlds/`. The repository root also works with the Other preset. Both configurations run `npm run build:vercel` in `website/`.
+The GitHub integration can use `website/` as its root directory with the Vite preset. Enable access to files outside the root directory so that Vite can read `src/linekart/urdf/`, `src/linekart/worlds/` and `src/linekart/configs/line_follower.yaml`. The repository root also works with the Other preset. Both configurations run `npm run build:vercel` in `website/`.
 
 The build installs Xacro into an isolated Python environment and expands the robot model from that commit. Only the static Vite output is published. The viewer and MuJoCo run in the browser. Push changes to the connected production branch to update the public model. Local edits only affect the development server until a new deployment is built.
 

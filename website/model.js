@@ -123,6 +123,22 @@ function locate(part) {
   part.visiting = false
 }
 frames.forEach(locate)
+
+export function cameraSettings() {
+  const sensor = robot.querySelector('gazebo > sensor[type="camera"]')
+  const frame = frames.get(sensor.parentElement.getAttribute('reference'))
+  const read = (selector) => Number(sensor.querySelector(selector).textContent)
+  return {
+    frame,
+    width: read('image > width'),
+    height: read('image > height'),
+    horizontalFov: read('horizontal_fov'),
+    near: read('clip > near') * 1000,
+    far: read('clip > far') * 1000,
+    frequency: read('update_rate'),
+  }
+}
+
 export const parts = [...frames.values()].filter((part) => part.visuals.length)
 if (!parts.length) throw new Error('No visual links in LineCart URDF')
 for (const [i, part] of parts.entries()) {

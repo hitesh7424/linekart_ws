@@ -7,6 +7,9 @@
 /src/linekart/*
 !/src/linekart/urdf/
 !/src/linekart/worlds/
+!/src/linekart/configs/
+/src/linekart/configs/*
+!/src/linekart/configs/line_follower.yaml
 !/website/
 /website/node_modules/
 /website/dist/

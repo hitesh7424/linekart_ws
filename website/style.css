@@ -1120,3 +1120,64 @@ dialog .link {
     margin-top: 10px;
   }
 }
+
+/* The sensor keeps its native aspect ratio in both camera views. */
+#camera {
+  position: absolute;
+  left: 50%;
+  top: 51%;
+  transform: translate(-50%, -50%);
+  width: min(92%, 760px);
+  height: 69%;
+  object-fit: contain;
+}
+.sim .onboard :is(#scene, #axes) {
+  visibility: hidden;
+}
+.sim .onboard :is(#spin, #reset, .eyebrow) {
+  display: none;
+}
+.sim .onboard .intro {
+  top: 3%;
+}
+.sim .onboard .simulation h1 {
+  font-size: clamp(22px, 3vw, 34px);
+  margin: 0;
+}
+.sim .onboard .tools {
+  bottom: 3%;
+}
+.sim:has(.onboard) footer div {
+  display: none;
+}
+.sim:has(.onboard) footer {
+  justify-content: flex-end;
+}
+#camera-meta {
+  position: absolute;
+  top: 5%;
+  right: 6%;
+  font: 13px Plex;
+  color: var(--sub);
+}
+#viewport:not(.onboard) #camera-meta {
+  display: none;
+}
+#views button {
+  padding: 0 clamp(9px, 1.25vw, 17px);
+}
+@media (max-width: 700px) {
+  #camera-meta {
+    font-size: 11px;
+  }
+  .sim #axes {
+    display: none;
+  }
+  #views button {
+    padding: 0 8px;
+  }
+  #camera {
+    top: 48%;
+    height: 65%;
+  }
+}

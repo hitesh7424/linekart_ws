@@ -42,7 +42,25 @@ try {
   }
   async function verifySimulation() {
     await page.click('a[href="#simulation"]');
-    await page.waitForSelector("#play:enabled");
+    await page.waitForSelector("#play:enabled", { timeout: 45000 });
+    const slider = page.locator("#throttle");
+    const speedLimit = Number(await slider.inputValue());
+    assert.equal(await page.textContent("#target"), speedLimit.toFixed(2) + " m/s");
+    assert.equal(await page.textContent("#drive-info"), "Tracking line");
+    const camera = page.locator("#camera");
+    const pixel = (x, y) =>
+      camera.evaluate((el, [x, y]) =>
+        [...el.getContext("2d").getImageData(x, y, 1, 1).data.slice(0, 3)], [x, y]);
+    assert.ok(await camera.isHidden());
+    await page.click('[data-view="normal"]');
+    assert.ok(await camera.isVisible());
+    assert.deepEqual(await camera.evaluate(el => [el.width, el.height]), [640, 480]);
+    // The raw frame has a dark stripe in the middle and light ground on both sides.
+    assert.ok((await pixel(320, 370))[0] < 65);
+    assert.ok((await pixel(100, 370))[0] > 150);
+    await page.click('[data-view="debug"]');
+    assert.deepEqual(await pixel(100, 264), [0, 200, 255]);
+    assert.deepEqual(await pixel(320, 370), [0, 255, 0]);
     assert.equal(await page.inputValue("#world"), "line_follower.sdf");
     assert.ok(await page.isVisible("#course"));
     const start = await page.getAttribute("#course circle", "cx");
@@ -55,24 +73,30 @@ try {
     assert.notEqual(await page.getAttribute("#course circle", "cx"), start);
     await page.focus("#throttle");
     await page.keyboard.press("End");
-    assert.equal(await page.textContent("#target"), "0.55 m/s");
+    const maximum = Number(await slider.getAttribute("max"));
+    assert.equal(await page.textContent("#target"), maximum.toFixed(2) + " m/s");
     await page.click("#play");
     await page.waitForFunction(
       () => parseFloat(document.querySelector("#speed").textContent) > 0.45,
     );
-    // Switch during a run, then drive on the bare ground and restore the course.
+    // An empty camera frame must stop the robot, even with a non-zero speed limit.
     await page.selectOption("#world", "empty.sdf");
     await page.waitForFunction(
       () => document.querySelector("#time").textContent === "0.00 s",
     );
     assert.equal(await page.textContent("#state"), "Ready");
     assert.equal(await page.textContent("#distance"), "0.00 m");
-    assert.equal(await page.textContent("#drive-mode"), "Straight drive");
+    assert.equal(await page.textContent("#drive-info"), "Line lost · Stopped");
+    assert.ok((await pixel(320, 370))[0] > 150);
     assert.ok(await page.isHidden("#course"));
     await page.click("#play");
     await page.waitForFunction(
-      () => parseFloat(document.querySelector("#distance").textContent) > 0.1,
+      () => parseFloat(document.querySelector("#time").textContent) > 0.5,
     );
+    assert.equal(await page.textContent("#speed"), "0.00 m/s");
+    assert.ok(parseFloat(await page.textContent("#distance")) < 0.01);
+    await page.click('[data-view="orbit"]');
+    assert.ok(await camera.isHidden());
     await page.selectOption("#world", "line_follower.sdf");
     assert.ok(await page.isVisible("#course"));
     await page.click("#play");
@@ -84,6 +108,11 @@ try {
       () => document.querySelector("#distance").textContent === "0.00 m",
     );
     assert.equal(await page.textContent("#state"), "Ready");
+    assert.equal(await page.textContent("#drive-info"), "Tracking line");
+    await page.click('[data-view="normal"]');
+    await page.click('nav a[href="#home"]');
+    await camera.waitFor({ state: "hidden" });
+    await page.waitForSelector("#scene");
     assert.deepEqual(errors, []);
   }
   const hosted = process.argv.includes("--hosted");
@@ -91,9 +120,11 @@ try {
   if (process.argv.includes("--dev")) {
     fixture = await mkdtemp(join(tmpdir(), "linecart-model-"));
     await cp("../src/linekart/urdf", fixture, { recursive: true });
+    const config = join(fixture, "line_follower.yaml");
+    await cp("../src/linekart/configs/line_follower.yaml", config);
     server = await createServer({
       configFile: false,
-      plugins: [descriptionPlugin(join(fixture, "linekart.urdf.xacro"))],
+      plugins: [descriptionPlugin(join(fixture, "linekart.urdf.xacro"), config)],
       optimizeDeps: { exclude: ["@mujoco/mujoco"] },
       server: { host: "127.0.0.1" },
     });
@@ -156,7 +187,24 @@ try {
   await page.click("#theme");
   await verifySimulation();
   if (fixture) {
-    await page.click('nav a[href="#home"]');
+    const commands = await page.evaluate(async () => {
+      const { createController } = await import("/line-follower.js");
+      const update = createController(640);
+      return [
+        update({ x: 480 }, 0, 1),
+        update({ x: 160 }, 0.033, 1),
+        update(null, 0.067, 1),
+        update(null, 3.1, 1),
+        update({ x: 240 }, 4, 1),
+      ];
+    });
+    assert.deepEqual(commands, [
+      { linear: 0.625, angular: -0.6 },
+      { linear: 0.625, angular: 1.5 },
+      { linear: 0, angular: 0.5 },
+      { linear: 0, angular: 0 },
+      { linear: 0.8125, angular: 0.3 },
+    ]);
     const properties = join(fixture, "properties.xacro");
     const input = await readFile(properties, "utf8");
     const initial = await page.getAttribute("#parts img", "src");

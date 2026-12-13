@@ -41,6 +41,8 @@
           id="scene"
           aria-label="Interactive LineCart model. Drag to orbit and pinch or scroll to zoom."
         ></canvas>
+        <canvas id="camera" class="simulation" aria-label="LineKart front camera" hidden></canvas>
+        <span class="simulation" id="camera-meta"></span>
         <svg id="pointer" aria-hidden="true">
           <path />
           <circle r="10" />
@@ -61,6 +63,11 @@
         </div>
         <svg id="axes" viewBox="0 0 100 100" aria-hidden="true"></svg>
         <div class="tools">
+          <div id="views" class="modes simulation" role="group" aria-label="Camera view">
+            <button data-view="orbit" aria-pressed="true">Orbit</button>
+            <button data-view="normal" aria-pressed="false">Normal</button>
+            <button data-view="debug" aria-pressed="false">Debug</button>
+          </div>
           <div class="modes home">
             <button id="assembled" aria-pressed="true">
               <i data-lucide="box"></i>Assembled
@@ -138,15 +145,14 @@
             <div>Distance <strong id="distance">0.00 m</strong></div>
           </div>
           <label for="throttle"
-            >Target speed <output id="target">0.25 m/s</output></label
+            >Max speed <output id="target">—</output></label
           >
           <input
             id="throttle"
             type="range"
-            min="0"
             max="0.55"
             step="0.01"
-            value="0.25"
+            disabled
           />
           <div class="buttons">
             <button class="primary" id="play" disabled>Start simulation</button>
@@ -161,7 +167,7 @@
           </div>
         </section>
         <section class="card notes">
-          <h2><i data-lucide="route"></i><span id="drive-mode">World</span></h2>
+          <h2><i data-lucide="route"></i><span id="drive-mode">Camera PID</span></h2>
           <svg id="course" aria-label="Course and robot position" role="img" hidden>
             <polygon></polygon>
             <circle></circle>
