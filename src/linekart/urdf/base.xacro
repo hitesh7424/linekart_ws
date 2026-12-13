@@ -1,0 +1,132 @@
+<?xml version="1.0"?>
+<robot xmlns:xacro="http://www.ros.org/wiki/xacro">
+    <!-- Ground reference only, with no physical mass. -->
+    <link name="base_footprint"/>
+
+    <link name="base_link">
+        <visual>
+            <geometry>
+                <box size="${base_length} ${base_width} ${base_height}"/>
+            </geometry>
+            <material name="${chassis_colour}"/>
+        </visual>
+        <collision>
+            <geometry>
+                <box size="${base_length} ${base_width} ${base_height}"/>
+            </geometry>
+        </collision>
+        <inertial>
+            <origin xyz="0 0 0" rpy="0 0 0"/>
+            <mass value="${base_mass}"/>
+            <inertia ixx="${base_mass * (base_width**2 + base_height**2) / 12}" ixy="0" ixz="0" iyy="${base_mass * (base_length**2 + base_height**2) / 12}" iyz="0" izz="${base_mass * (base_length**2 + base_width**2) / 12}"/>
+        </inertial>
+    </link>
+
+    <link name="right_wheel">
+        <xacro:wheel_inertial/>
+        <visual>
+            <geometry>
+                <cylinder length="${wheel_width}" radius="${wheel_radius}"/>
+            </geometry>
+            <origin rpy="0 ${pi / 2} ${pi / 2}" xyz="0 0 0"/>
+            <material name="${wheel_colour}"/>
+        </visual>
+        <collision>
+            <geometry>
+                <cylinder length="${wheel_width}" radius="${wheel_radius}"/>
+            </geometry>
+            <origin rpy="0 ${pi / 2} ${pi / 2}" xyz="0 0 0"/>
+        </collision>
+    </link>
+
+    <link name="left_wheel">
+        <xacro:wheel_inertial/>
+        <visual>
+            <geometry>
+                <cylinder length="${wheel_width}" radius="${wheel_radius}"/>
+            </geometry>
+            <origin rpy="0 ${pi / 2} ${pi / 2}" xyz="0 0 0"/>
+            <material name="${wheel_colour}"/>
+        </visual>
+        <collision>
+            <geometry>
+                <cylinder length="${wheel_width}" radius="${wheel_radius}"/>
+            </geometry>
+            <origin rpy="0 ${pi / 2} ${pi / 2}" xyz="0 0 0"/>
+        </collision>
+    </link>
+
+    <link name="caster_shaft">
+        <xacro:property name="shaft_transverse" value="${shaft_mass * (3 * shaft_radius**2 + shaft_length**2) / 12}"/>
+        <inertial>
+            <origin xyz="0 0 0" rpy="0 0 0"/>
+            <mass value="${shaft_mass}"/>
+            <inertia ixx="${shaft_transverse}" ixy="0" ixz="0" iyy="${shaft_transverse}" iyz="0" izz="${shaft_mass * shaft_radius**2 / 2}"/>
+        </inertial>
+        <visual name="shaft">
+            <origin xyz="0 0 0"/>
+            <geometry>
+                <cylinder length="${shaft_length}" radius="${shaft_radius}"/>
+            </geometry>
+            <material name="${caster_shaft_colour}"/>
+        </visual>
+        <collision>
+            <geometry>
+                <cylinder length="${shaft_length}" radius="${shaft_radius}"/>
+            </geometry>
+        </collision>
+    </link>
+
+    <link name="caster_ball">
+        <xacro:property name="ball_moment" value="${2 * ball_mass * ball_radius**2 / 5}"/>
+        <inertial>
+            <origin xyz="0 0 0" rpy="0 0 0"/>
+            <mass value="${ball_mass}"/>
+            <inertia ixx="${ball_moment}" ixy="0" ixz="0" iyy="${ball_moment}" iyz="0" izz="${ball_moment}"/>
+        </inertial>
+        <visual name="wheel">
+            <origin xyz="0 0 0"/>
+            <geometry>
+                <sphere radius="${ball_radius}"/>
+            </geometry>
+            <material name="${caster_wheel_colour}"/>
+        </visual>
+        <collision>
+            <geometry>
+                <sphere radius="${ball_radius}"/>
+            </geometry>
+        </collision>
+    </link>
+
+    <joint name="footprint" type="fixed">
+        <parent link="base_footprint"/>
+        <child link="base_link"/>
+        <origin xyz="0 0 0.08"/>
+    </joint>
+
+    <joint name="base_to_right_wheel" type="continuous">
+        <parent link="base_link"/>
+        <child link="right_wheel"/>
+        <origin xyz="0.07 -0.0875 -0.03"/>
+        <axis xyz="0 1 0"/>
+    </joint>
+
+    <joint name="base_to_left_wheel" type="continuous">
+        <parent link="base_link"/>
+        <child link="left_wheel"/>
+        <origin xyz="0.07 0.0875 -0.03"/>
+        <axis xyz="0 1 0"/>
+    </joint>
+
+    <joint name="base_to_caster_shaft" type="fixed">
+        <parent link="base_link"/>
+        <child link="caster_shaft"/>
+        <origin xyz="-0.12 0 -0.035"/>
+    </joint>
+
+    <joint name="caster_shaft_to_caster_ball" type="fixed">
+        <parent link="caster_shaft"/>
+        <child link="caster_ball"/>
+        <origin xyz="0 0 -0.02"/>
+    </joint>
+</robot>

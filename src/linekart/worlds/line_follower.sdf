@@ -1,0 +1,320 @@
+<?xml version="1.0" ?>
+<sdf version="1.8">
+  <world name="empty">
+    <physics name="1ms" type="ignored">
+      <max_step_size>0.001</max_step_size>
+      <real_time_factor>1.0</real_time_factor>
+    </physics>
+
+    <plugin
+      filename="gz-sim-physics-system"
+      name="gz::sim::systems::Physics">
+    </plugin>
+    <plugin
+      filename="gz-sim-user-commands-system"
+      name="gz::sim::systems::UserCommands">
+    </plugin>
+    <plugin
+      filename="gz-sim-scene-broadcaster-system"
+      name="gz::sim::systems::SceneBroadcaster">
+    </plugin>
+    <plugin
+      filename="gz-sim-contact-system"
+      name="gz::sim::systems::Contact">
+    </plugin>
+    <plugin
+      filename="gz-sim-sensors-system"
+      name="gz::sim::systems::Sensors">
+      <render_engine>ogre2</render_engine>
+    </plugin>
+    <plugin
+      filename="gz-sim-imu-system"
+      name="gz::sim::systems::Imu">
+    </plugin>
+
+    <light type="directional" name="sun">
+      <cast_shadows>true</cast_shadows>
+      <pose>0 0 10 0 0 0</pose>
+      <diffuse>0.9 0.9 0.9 1</diffuse>
+      <specular>0.2 0.2 0.2 1</specular>
+      <attenuation>
+        <range>1000</range>
+        <constant>0.9</constant>
+        <linear>0.01</linear>
+        <quadratic>0.001</quadratic>
+      </attenuation>
+      <direction>-0.5 0.1 -0.9</direction>
+    </light>
+
+    <!-- Light-colored ground plane for high contrast with black line-follower tape -->
+    <model name="ground_plane">
+      <static>true</static>
+      <link name="link">
+        <collision name="collision">
+          <geometry>
+            <plane>
+              <normal>0 0 1</normal>
+              <size>100 100</size>
+            </plane>
+          </geometry>
+          <surface>
+            <friction>
+              <ode>
+                <mu>1.0</mu>
+                <mu2>1.0</mu2>
+              </ode>
+            </friction>
+          </surface>
+        </collision>
+        <visual name="visual">
+          <geometry>
+            <plane>
+              <normal>0 0 1</normal>
+              <size>100 100</size>
+            </plane>
+          </geometry>
+          <material>
+            <ambient>0.88 0.88 0.88 1</ambient>
+            <diffuse>0.88 0.88 0.88 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+          </material>
+        </visual>
+      </link>
+    </model>
+
+    <!-- Gentle ramp bridge along +X (up-ramp -> flat platform -> down-ramp) -->
+    <model name="ramp_course">
+      <static>true</static>
+      <link name="ramps">
+        <!-- Up-ramp: x = 2.00 to 3.59, rises from z = 0.00 to z = 0.20 (~7.2 deg) -->
+        <collision name="up_ramp_col">
+          <pose>2.79625 0 0.07990 0 -0.125 0</pose>
+          <geometry>
+            <box><size>1.60 0.80 0.04</size></box>
+          </geometry>
+          <surface>
+            <friction><ode><mu>1.0</mu><mu2>1.0</mu2></ode></friction>
+          </surface>
+        </collision>
+        <visual name="up_ramp_vis">
+          <pose>2.79625 0 0.07990 0 -0.125 0</pose>
+          <geometry>
+            <box><size>1.60 0.80 0.04</size></box>
+          </geometry>
+          <material>
+            <ambient>0.72 0.70 0.65 1</ambient>
+            <diffuse>0.72 0.70 0.65 1</diffuse>
+          </material>
+        </visual>
+
+        <!-- Elevated flat platform: x = 3.59 to 5.09, top at z = 0.20 -->
+        <collision name="platform_col">
+          <pose>4.33752 0 0.17948 0 0 0</pose>
+          <geometry>
+            <box><size>1.50 0.80 0.04</size></box>
+          </geometry>
+          <surface>
+            <friction><ode><mu>1.0</mu><mu2>1.0</mu2></ode></friction>
+          </surface>
+        </collision>
+        <visual name="platform_vis">
+          <pose>4.33752 0 0.17948 0 0 0</pose>
+          <geometry>
+            <box><size>1.50 0.80 0.04</size></box>
+          </geometry>
+          <material>
+            <ambient>0.72 0.70 0.65 1</ambient>
+            <diffuse>0.72 0.70 0.65 1</diffuse>
+          </material>
+        </visual>
+
+        <!-- Down-ramp: x = 5.09 to 6.68, descends from z = 0.20 to z = 0.00 -->
+        <collision name="down_ramp_col">
+          <pose>5.87879 0 0.07990 0 0.125 0</pose>
+          <geometry>
+            <box><size>1.60 0.80 0.04</size></box>
+          </geometry>
+          <surface>
+            <friction><ode><mu>1.0</mu><mu2>1.0</mu2></ode></friction>
+          </surface>
+        </collision>
+        <visual name="down_ramp_vis">
+          <pose>5.87879 0 0.07990 0 0.125 0</pose>
+          <geometry>
+            <box><size>1.60 0.80 0.04</size></box>
+          </geometry>
+          <material>
+            <ambient>0.72 0.70 0.65 1</ambient>
+            <diffuse>0.72 0.70 0.65 1</diffuse>
+          </material>
+        </visual>
+      </link>
+    </model>
+
+    <!-- Black line-follower closed-loop track (visual-only tape strips, 5 cm wide) -->
+    <model name="line_track">
+      <static>true</static>
+      <link name="tape">
+        <!-- Approach straight: x = -1.50 to 2.00, y = 0 -->
+        <visual name="seg_start">
+          <pose>0.25 0 0.001 0 0 0</pose>
+          <geometry><box><size>3.50 0.05 0.002</size></box></geometry>
+          <material>
+            <ambient>0.02 0.02 0.02 1</ambient>
+            <diffuse>0.02 0.02 0.02 1</diffuse>
+          </material>
+        </visual>
+
+        <!-- Tape on up-ramp -->
+        <visual name="seg_up_ramp">
+          <pose>2.79376 0 0.10074 0 -0.125 0</pose>
+          <geometry><box><size>1.60 0.05 0.002</size></box></geometry>
+          <material>
+            <ambient>0.02 0.02 0.02 1</ambient>
+            <diffuse>0.02 0.02 0.02 1</diffuse>
+          </material>
+        </visual>
+
+        <!-- Tape on elevated platform -->
+        <visual name="seg_platform">
+          <pose>4.33752 0 0.20048 0 0 0</pose>
+          <geometry><box><size>1.50 0.05 0.002</size></box></geometry>
+          <material>
+            <ambient>0.02 0.02 0.02 1</ambient>
+            <diffuse>0.02 0.02 0.02 1</diffuse>
+          </material>
+        </visual>
+
+        <!-- Tape on down-ramp -->
+        <visual name="seg_down_ramp">
+          <pose>5.88128 0 0.10074 0 0.125 0</pose>
+          <geometry><box><size>1.60 0.05 0.002</size></box></geometry>
+          <material>
+            <ambient>0.02 0.02 0.02 1</ambient>
+            <diffuse>0.02 0.02 0.02 1</diffuse>
+          </material>
+        </visual>
+
+        <!-- Exit straight: x = 6.675 to 8.00, y = 0 -->
+        <visual name="seg_exit">
+          <pose>7.3375 0 0.001 0 0 0</pose>
+          <geometry><box><size>1.325 0.05 0.002</size></box></geometry>
+          <material>
+            <ambient>0.02 0.02 0.02 1</ambient>
+            <diffuse>0.02 0.02 0.02 1</diffuse>
+          </material>
+        </visual>
+
+        <!-- Turn 1 (octagonal corner): (8.0, 0.0) -> (8.7, 0.7) -->
+        <visual name="seg_turn1a">
+          <pose>8.35 0.35 0.001 0 0 0.7854</pose>
+          <geometry><box><size>1.02 0.05 0.002</size></box></geometry>
+          <material>
+            <ambient>0.02 0.02 0.02 1</ambient>
+            <diffuse>0.02 0.02 0.02 1</diffuse>
+          </material>
+        </visual>
+
+        <!-- Cross leg (+Y): x = 8.7, y = 0.7 to 2.3 -->
+        <visual name="seg_cross_right">
+          <pose>8.70 1.50 0.001 0 0 1.5708</pose>
+          <geometry><box><size>1.65 0.05 0.002</size></box></geometry>
+          <material>
+            <ambient>0.02 0.02 0.02 1</ambient>
+            <diffuse>0.02 0.02 0.02 1</diffuse>
+          </material>
+        </visual>
+
+        <!-- Turn 2: (8.7, 2.3) -> (8.0, 3.0) -->
+        <visual name="seg_turn2a">
+          <pose>8.35 2.65 0.001 0 0 2.3562</pose>
+          <geometry><box><size>1.02 0.05 0.002</size></box></geometry>
+          <material>
+            <ambient>0.02 0.02 0.02 1</ambient>
+            <diffuse>0.02 0.02 0.02 1</diffuse>
+          </material>
+        </visual>
+
+        <!-- Return leg with chicane (S-curve): (8.0, 3.0) -> (5.0, 3.0) -->
+        <visual name="seg_return_1">
+          <pose>6.50 3.00 0.001 0 0 0</pose>
+          <geometry><box><size>3.05 0.05 0.002</size></box></geometry>
+          <material>
+            <ambient>0.02 0.02 0.02 1</ambient>
+            <diffuse>0.02 0.02 0.02 1</diffuse>
+          </material>
+        </visual>
+
+        <!-- Chicane diagonal in: (5.0, 3.0) -> (3.5, 2.2) -->
+        <visual name="seg_chicane_1">
+          <pose>4.25 2.60 0.001 0 0 0.48996</pose>
+          <geometry><box><size>1.74 0.05 0.002</size></box></geometry>
+          <material>
+            <ambient>0.02 0.02 0.02 1</ambient>
+            <diffuse>0.02 0.02 0.02 1</diffuse>
+          </material>
+        </visual>
+
+        <!-- Chicane mid straight: (3.5, 2.2) -> (2.0, 2.2) -->
+        <visual name="seg_chicane_2">
+          <pose>2.75 2.20 0.001 0 0 0</pose>
+          <geometry><box><size>1.54 0.05 0.002</size></box></geometry>
+          <material>
+            <ambient>0.02 0.02 0.02 1</ambient>
+            <diffuse>0.02 0.02 0.02 1</diffuse>
+          </material>
+        </visual>
+
+        <!-- Chicane diagonal out: (2.0, 2.2) -> (0.5, 3.0) -->
+        <visual name="seg_chicane_3">
+          <pose>1.25 2.60 0.001 0 0 -0.48996</pose>
+          <geometry><box><size>1.74 0.05 0.002</size></box></geometry>
+          <material>
+            <ambient>0.02 0.02 0.02 1</ambient>
+            <diffuse>0.02 0.02 0.02 1</diffuse>
+          </material>
+        </visual>
+
+        <!-- Return straight: (0.5, 3.0) -> (-1.5, 3.0) -->
+        <visual name="seg_return_2">
+          <pose>-0.50 3.00 0.001 0 0 0</pose>
+          <geometry><box><size>2.05 0.05 0.002</size></box></geometry>
+          <material>
+            <ambient>0.02 0.02 0.02 1</ambient>
+            <diffuse>0.02 0.02 0.02 1</diffuse>
+          </material>
+        </visual>
+
+        <!-- Turn 3: (-1.5, 3.0) -> (-2.2, 2.3) -->
+        <visual name="seg_turn3">
+          <pose>-1.85 2.65 0.001 0 0 0.7854</pose>
+          <geometry><box><size>1.02 0.05 0.002</size></box></geometry>
+          <material>
+            <ambient>0.02 0.02 0.02 1</ambient>
+            <diffuse>0.02 0.02 0.02 1</diffuse>
+          </material>
+        </visual>
+
+        <!-- Cross leg (-Y): x = -2.2, y = 2.3 to 0.7 -->
+        <visual name="seg_cross_left">
+          <pose>-2.20 1.50 0.001 0 0 1.5708</pose>
+          <geometry><box><size>1.65 0.05 0.002</size></box></geometry>
+          <material>
+            <ambient>0.02 0.02 0.02 1</ambient>
+            <diffuse>0.02 0.02 0.02 1</diffuse>
+          </material>
+        </visual>
+
+        <!-- Turn 4: (-2.2, 0.7) -> (-1.5, 0.0) -->
+        <visual name="seg_turn4">
+          <pose>-1.85 0.35 0.001 0 0 -0.7854</pose>
+          <geometry><box><size>1.02 0.05 0.002</size></box></geometry>
+          <material>
+            <ambient>0.02 0.02 0.02 1</ambient>
+            <diffuse>0.02 0.02 0.02 1</diffuse>
+          </material>
+        </visual>
+      </link>
+    </model>
+  </world>
+</sdf>

@@ -1,0 +1,17 @@
+line_follower:
+  ros__parameters:
+    use_sim_time: true
+    kp: 1.2
+    ki: 0.0
+    kd: 0.25
+    max_linear_vel: 0.35
+    min_linear_vel: 0.10
+    max_angular_vel: 1.5
+    speed_turn_gain: 0.75
+    search_angular_vel: 0.5
+    lost_timeout_sec: 3.0
+    black_threshold: 65
+    roi_top_ratio: 0.55
+    roi_bottom_ratio: 0.95
+    min_contour_area: 150.0
+    publish_debug_image: true

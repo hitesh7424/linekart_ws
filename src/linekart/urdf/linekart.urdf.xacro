@@ -1,0 +1,36 @@
+<?xml version="1.0"?>
+<robot xmlns:xacro="http://www.ros.org/wiki/xacro" name="linekart">
+
+  <xacro:arg name="use_gazebo" default="true"/>
+
+  <!-- 1. Variables, materials, and macros must come first -->
+  <xacro:include filename="properties.xacro"/>
+  
+  <!-- 2. Robot links and joints -->
+  <xacro:include filename="base.xacro"/>
+
+  <!-- 3. Robot sensors -->
+  <xacro:include filename="sensors.xacro"/>
+
+  <!-- 4. Gazebo plugins & friction (optional toggle) -->
+  <xacro:if value="$(arg use_gazebo)">
+    <xacro:include filename="gazebo.xacro"/>
+  </xacro:if>
+
+</robot>
+
+<!-- 
+
+install package
+sudo apt update && sudo apt install ros-lyrical-urdf-tutorial
+  
+commands to launch this xacro
+source /opt/ros/lyrical/setup.bash
+ros2 launch urdf_tutorial display.launch.py model:="$HOME/linekart_ws/src/linekart/urdf/linekart.urdf.xacro"
+
+
+references to make this xacro
+
+https://docs.ros.org/en/foxy/Tutorials/Intermediate/URDF/Building-a-Visual-Robot-Model-with-URDF-from-Scratch.html
+https://en.wikipedia.org/wiki/List_of_moments_of_inertia#List_of_3D_inertia_tensors
+-->

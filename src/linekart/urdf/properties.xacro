@@ -1,0 +1,69 @@
+<?xml version="1.0"?>
+<robot xmlns:xacro="http://www.ros.org/wiki/xacro">
+    <!-- properties / links / gazebo tags go here -->
+    <!-- Uniform solids, with each link frame at its centre of mass.
+       Dimensions in m, masses in kg, inertia about the centre in kg m^2. -->
+    <xacro:property name="base_mass" value="5.0"/>
+    <xacro:property name="base_length" value="0.30"/>
+    <xacro:property name="base_width" value="0.145"/>
+    <xacro:property name="base_height" value="0.05"/>
+
+    <!-- Wheel and caster masses are estimates from the LineCart simulation. -->
+    <xacro:property name="wheel_mass" value="0.095"/>
+    <xacro:property name="wheel_radius" value="0.05"/>
+    <xacro:property name="wheel_width" value="0.025"/>
+    <xacro:property name="shaft_mass" value="0.045"/>
+    <xacro:property name="shaft_radius" value="0.015"/>
+    <xacro:property name="shaft_length" value="0.035"/>
+    <xacro:property name="ball_mass" value="0.035"/>
+    <xacro:property name="ball_radius" value="0.02"/>
+
+    <material name="blue">
+        <color rgba="0 0 0.8 1"/>
+    </material>
+    <material name="black">
+        <color rgba="0 0 0 1"/>
+    </material>
+    <material name="white">
+        <color rgba="1 1 1 1"/>
+    </material>
+    <material name="teal">
+        <color rgba="0.04 0.52 0.52 1"/>
+    </material>
+    <material name="charcoal">
+        <color rgba="0.12 0.14 0.16 1"/>
+    </material>
+    <material name="silver">
+        <color rgba="0.65 0.68 0.72 1"/>
+    </material>
+    <material name="orange">
+        <color rgba="1 0.38 0.05 1"/>
+    </material>
+    <material name="yellow">
+        <color rgba="0.95 0.78 0.08 1"/>
+    </material>
+
+    <!-- 
+    - Chassis: teal
+    - Drive wheels: charcoal
+    - Camera housing: orange
+    - Caster wheel: charcoal, to match the drive wheels
+    - Caster shaft: silver
+        -->
+    <xacro:property name="chassis_colour" value="teal"/>
+    <xacro:property name="wheel_colour" value="charcoal"/>
+    <xacro:property name="caster_shaft_colour" value="silver"/>
+    <xacro:property name="caster_wheel_colour" value="charcoal"/>
+
+
+    <!-- Both wheel axles run along the link Y axis. -->
+    <xacro:macro name="wheel_inertial" params="">
+        <xacro:property name="transverse" value="${wheel_mass * (3 * wheel_radius**2 + wheel_width**2) / 12}"/>
+        <inertial>
+            <origin xyz="0 0 0" rpy="0 0 0"/>
+            <mass value="${wheel_mass}"/>
+            <inertia ixx="${transverse}" ixy="0" ixz="0" iyy="${wheel_mass * wheel_radius**2 / 2}" iyz="0" izz="${transverse}"/>
+        </inertial>
+    </xacro:macro>
+
+</robot>

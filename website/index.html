@@ -1,0 +1,305 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <script id="local-file">
+      window.openingPortableCopy = location.protocol === "file:";
+      if (window.openingPortableCopy)
+        location.replace(
+          (location.pathname.endsWith("/dist/index.html") ? "./" : "./dist/") +
+            "LineCart.html" +
+            location.hash,
+        );
+    </script>
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>LineCart — Robot Explorer</title>
+    <meta
+      name="description"
+      content="Explore LineCart's ROS 2 robot model, inspect the assembly and run a MuJoCo simulation in your browser."
+    />
+    <link rel="icon" href="./mark.svg" />
+    <link rel="stylesheet" href="./style.css" />
+  </head>
+  <body>
+    <header>
+      <a class="brand" href="#home"><img src="./mark.svg" alt="" />LineCart</a>
+      <nav>
+        <a href="#home">Home</a><a href="#simulation">Live Simulation</a>
+        <a href="#documentation">Documentation</a><a href="#about">About</a>
+      </nav>
+      <div class="system">
+        <span><i class="led"></i>System online</span>
+        <button id="theme" aria-label="Switch theme" title="Switch theme">
+          <i data-lucide="sun"></i>
+        </button>
+      </div>
+    </header>
+
+    <main id="explorer">
+      <div id="viewport">
+        <canvas
+          id="scene"
+          aria-label="Interactive LineCart model. Drag to orbit and pinch or scroll to zoom."
+        ></canvas>
+        <svg id="pointer" aria-hidden="true">
+          <path />
+          <circle r="10" />
+          <circle r="4" />
+        </svg>
+        <div id="tag"></div>
+        <div class="intro home">
+          <div class="eyebrow">Robot explorer</div>
+          <h1>LineCart<span>.</span></h1>
+          <p>A line-following robot built with ROS 2 Lyrical.</p>
+          <button class="link" id="workspace">
+            Workspace overview <i data-lucide="arrow-up-right"></i>
+          </button>
+        </div>
+        <div class="intro simulation">
+          <div class="eyebrow">MuJoCo physics</div>
+          <h1>Live Simulation<span>.</span></h1>
+        </div>
+        <svg id="axes" viewBox="0 0 100 100" aria-hidden="true"></svg>
+        <div class="tools">
+          <div class="modes home">
+            <button id="assembled" aria-pressed="true">
+              <i data-lucide="box"></i>Assembled
+            </button>
+            <button id="exploded" aria-pressed="false">
+              <i data-lucide="boxes"></i>Exploded<span>&nbsp;view</span>
+            </button>
+          </div>
+          <div class="icons">
+            <button
+              id="spin"
+              title="Auto-rotate"
+              aria-label="Auto-rotate"
+              aria-pressed="false"
+            >
+              <i data-lucide="rotate-3d"></i>
+            </button>
+            <button id="reset" title="Reset camera" aria-label="Reset camera">
+              <i data-lucide="rotate-ccw"></i>
+            </button>
+            <button id="expand" title="Full screen" aria-label="Full screen">
+              <i data-lucide="maximize"></i>
+            </button>
+          </div>
+        </div>
+      </div>
+      <aside class="home">
+        <section class="card parts">
+          <h2>
+            <i data-lucide="layers"></i>Components <small id="total"></small>
+          </h2>
+          <div id="parts"></div>
+        </section>
+        <section class="card detail" aria-live="polite">
+          <div class="detail-header">
+            <span class="mono">Part details</span>
+            <button id="previous" aria-label="Previous component">
+              <i data-lucide="chevron-left"></i>
+            </button>
+            <button id="next" aria-label="Next component">
+              <i data-lucide="chevron-right"></i>
+            </button>
+          </div>
+          <div id="details">
+            <h2></h2>
+            <p></p>
+            <dl>
+              <dt>Link name</dt>
+              <dd id="link-name"></dd>
+              <dt>Dimensions</dt>
+              <dd id="dimensions"></dd>
+              <dt>Joint type</dt>
+              <dd id="joint"></dd>
+              <dt>Mass</dt>
+              <dd id="mass"></dd>
+              <dt title="Visual material name from the URDF">Material</dt>
+              <dd id="material"></dd>
+              <dt>Colour</dt>
+              <dd id="colour"></dd>
+            </dl>
+          </div>
+        </section>
+      </aside>
+      <aside class="simulation">
+        <section class="card control">
+          <h2><i data-lucide="activity"></i>Simulation</h2>
+          <div class="readouts">
+            <div>Physics <strong id="state">Loading…</strong></div>
+            <div>Time <strong id="time">0.00 s</strong></div>
+            <div>Speed <strong id="speed">0.00 m/s</strong></div>
+            <div>Distance <strong id="distance">0.00 m</strong></div>
+          </div>
+          <label for="throttle"
+            >Target speed <output id="target">0.25 m/s</output></label
+          >
+          <input
+            id="throttle"
+            type="range"
+            min="0"
+            max="0.55"
+            step="0.01"
+            value="0.25"
+          />
+          <div class="buttons">
+            <button class="primary" id="play" disabled>Start simulation</button>
+            <button
+              id="restart"
+              disabled
+              aria-label="Reset simulation"
+              title="Reset simulation"
+            >
+              <i data-lucide="rotate-ccw"></i>
+            </button>
+          </div>
+        </section>
+        <section class="card notes">
+          <h2><i data-lucide="route"></i>Line following</h2>
+          <p>
+            A virtual controller steers the two wheels around the marked track
+            using the robot’s simulated pose.
+          </p>
+          <p>
+            The browser model uses the Xacro masses and geometry with simulated
+            motors and contact forces. It runs locally and has no connection to
+            hardware.
+          </p>
+        </section>
+      </aside>
+    </main>
+    <footer>
+      <div>
+        <span><i data-lucide="rotate-3d"></i>Drag to orbit</span
+        ><span><i data-lucide="mouse"></i>Scroll to zoom</span
+        ><span class="home"
+          ><i data-lucide="mouse-pointer-2"></i>Click to inspect</span
+        >
+      </div>
+      <a
+        id="source"
+        download="linekart.urdf.xacro"
+        title="Download model source"
+        ><i data-lucide="file-code"></i>linekart.urdf.xacro<i
+          data-lucide="download"
+        ></i
+      ></a>
+    </footer>
+
+    <article id="documentation" hidden>
+      <div class="eyebrow">Documentation</div>
+      <h1>Workspace setup<span>.</span></h1>
+      <p>
+        Build LineCart on an Ubuntu 26.04 laptop with ROS 2 Lyrical and Bash.
+      </p>
+      <h2>01 &nbsp; Install ROS 2 Lyrical</h2>
+      <p>
+        Follow the
+        <a
+          href="https://docs.ros.org/en/lyrical/Installation/Ubuntu-Install-Debs.html"
+          target="_blank"
+          rel="noopener"
+          >official Ubuntu installation guide ↗</a
+        >
+        to configure your locale and the ROS apt repository. Then install the
+        desktop tools, Xacro and the RViz tutorial package.
+      </p>
+      <pre>
+sudo apt update
+sudo apt install ros-lyrical-desktop ros-dev-tools ros-lyrical-xacro ros-lyrical-urdf-tutorial
+source /opt/ros/lyrical/setup.bash</pre
+      >
+      <h2>02 &nbsp; Prepare the workspace</h2>
+      <p>
+        Copy this project's <code>src</code> folder into
+        <code>~/linekart_ws</code>. Check that colcon finds the
+        <code>linekart</code> package.
+      </p>
+      <pre>
+cd ~/linekart_ws
+colcon list --base-paths src</pre
+      >
+      <p>
+        On a fresh ROS installation, run <code>sudo rosdep init</code> once
+        before updating the dependency index.
+      </p>
+      <pre>
+rosdep update
+rosdep install --from-paths src --ignore-src -r -y</pre
+      >
+      <h2>03 &nbsp; Build and load the packages</h2>
+      <pre>
+colcon build --symlink-install --base-paths src
+source install/setup.bash</pre
+      >
+      <p>
+        In each new terminal, source ROS 2 first, then source
+        <code>~/linekart_ws/install/setup.bash</code>.
+      </p>
+      <h2>04 &nbsp; Inspect LineCart in RViz</h2>
+      <p>
+        The model lives in the source tree. Use the Xacro path directly to
+        launch RViz and the joint state publisher.
+      </p>
+      <pre>
+export PATH="/opt/ros/lyrical/bin:$PATH"
+ros2 launch urdf_tutorial display.launch.py model:="$HOME/linekart_ws/src/linekart/urdf/linekart.urdf.xacro"</pre
+      >
+      <p>
+        Look for the chassis, both wheels and the rear caster assembly. The
+        <a href="#simulation">MuJoCo demo</a> runs separately in this browser.
+      </p>
+    </article>
+    <article id="about" hidden>
+      <div class="eyebrow">About the creator</div>
+      <h1>Hitesh<span>.</span></h1>
+      <p>Creator and maintainer of LineCart.</p>
+      <section class="card notes">
+        <h2><i data-lucide="box"></i>My project</h2>
+        <p>
+          I’m building a ROS 2 workspace for a line-following robot. LineCart
+          has two independently driven wheels and a rear ball caster. This
+          explorer brings the robot description and a physics demo together so
+          you can take the assembly apart and see how it moves.
+        </p>
+        <p>
+          I maintain the <code>linekart</code> package for ROS 2 Lyrical.
+        </p>
+        <a href="#home" class="link"
+          >Explore LineCart <i data-lucide="arrow-up-right"></i
+        ></a>
+      </section>
+    </article>
+    <dialog>
+      <button id="close" aria-label="Close overview">
+        <i data-lucide="x"></i>
+      </button>
+      <div class="eyebrow">Workspace overview</div>
+      <h2>linekart_ws</h2>
+      <p>
+        LineCart is a ROS 2 Lyrical project for a compact line-following robot.
+        Different speeds at the left and right wheels turn the chassis. A rear
+        caster supports the other end.
+      </p>
+      <h3>linekart</h3>
+      <p>
+        The viewer uses the visual shapes, colors and joint transforms from
+        <code>urdf/linekart.urdf.xacro</code>. When the development server is
+        running, saving this file updates the model in your browser.
+      </p>
+      <h3>Launch files</h3>
+      <p>
+        The <code>linekart</code> package includes launch files for RViz,
+        the robot demo and Gazebo.
+      </p>
+      <a href="#documentation" class="link"
+        >Open setup guide <i data-lucide="arrow-up-right"></i
+      ></a>
+    </dialog>
+    <script type="module">
+      if (!window.openingPortableCopy) import("./main.js");
+    </script>
+  </body>
+</html>
