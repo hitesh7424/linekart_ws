@@ -220,7 +220,7 @@ export function createViewer(select) {
     targetDirection = null
     controls.target.set(0, 0, 0)
     camera.position
-      .set(...(simMode ? [0.1, -0.76, 1.3] : [0.78, -1, 0.69]))
+      .set(...(simMode ? [-1.15, -0.85, 0.82] : [0.78, -1, 0.69]))
       .setLength(simMode ? 2520 : 1080)
     controls.update()
     refresh()
@@ -235,7 +235,7 @@ export function createViewer(select) {
     const usableHeight = simMode ? 1470 : 460
     const scale =
       Math.min(width / usableWidth, height / usableHeight) / (simMode ? 1 : fit + explosion * 0.34)
-    const centerY = full ? 0.5 : mobile ? 0.555 : simMode ? 0.48 : 0.49 + explosion * 0.035
+    const centerY = full ? 0.5 : mobile ? 0.555 : simMode ? 0.56 : 0.49 + explosion * 0.035
     const fullWidth = $('main').clientWidth
     if (canvas.clientWidth !== fullWidth || canvas.clientHeight !== height)
       renderer.setSize(fullWidth, height)
@@ -358,7 +358,13 @@ export function createViewer(select) {
     controls.update(dt)
     if (!dirty) return
     dirty = false
-    grid.material.uniforms.light.value = document.documentElement.classList.contains('light')
+    grid.material.uniforms.light.value = simMode || document.documentElement.classList.contains('light')
+    if (simMode && simulation) {
+      // Keep the grid registered to the world while the camera follows the robot.
+      grid.position.set(simulation.track.position.x % 152, simulation.track.position.y % 152, 0.3)
+    } else {
+      grid.position.set(0, 0, 0)
+    }
     dial.visible = !simMode && explosion < 0.98
     dial.scale.setScalar(fit + explosion * 0.4)
     ground.position.z = simMode ? (simulation?.floorZ ?? floorZ) : floorZ - explosion * 76
@@ -423,7 +429,11 @@ export function createViewer(select) {
       }
       tag.hidden = sim
       pointer.style.display = sim ? 'none' : ''
+      // Preserve depth precision for the tape and grid just above the SDF plane.
+      camera.near = sim ? 30 : 5
       grid.scale.setScalar(sim ? 4 : 1)
+      shadow.visible = !sim
+      controls.maxPolarAngle = Math.PI * (sim ? 0.46 : 0.88)
       key.shadow.camera.zoom = sim ? 0.43 : 1
       key.shadow.camera.updateProjectionMatrix()
       resize()

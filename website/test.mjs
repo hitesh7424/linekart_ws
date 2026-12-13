@@ -43,18 +43,41 @@ try {
   async function verifySimulation() {
     await page.click('a[href="#simulation"]');
     await page.waitForSelector("#play:enabled");
+    assert.equal(await page.inputValue("#world"), "line_follower.sdf");
+    assert.ok(await page.isVisible("#course"));
+    const start = await page.getAttribute("#course circle", "cx");
     await page.click("#play");
     await page.waitForFunction(
       () => parseFloat(document.querySelector("#distance").textContent) > 0.1,
     );
     await page.click("#play");
     assert.equal(await page.textContent("#state"), "Paused");
+    assert.notEqual(await page.getAttribute("#course circle", "cx"), start);
     await page.focus("#throttle");
     await page.keyboard.press("End");
     assert.equal(await page.textContent("#target"), "0.55 m/s");
     await page.click("#play");
     await page.waitForFunction(
       () => parseFloat(document.querySelector("#speed").textContent) > 0.45,
+    );
+    // Switch during a run, then drive on the bare ground and restore the course.
+    await page.selectOption("#world", "empty.sdf");
+    await page.waitForFunction(
+      () => document.querySelector("#time").textContent === "0.00 s",
+    );
+    assert.equal(await page.textContent("#state"), "Ready");
+    assert.equal(await page.textContent("#distance"), "0.00 m");
+    assert.equal(await page.textContent("#drive-mode"), "Straight drive");
+    assert.ok(await page.isHidden("#course"));
+    await page.click("#play");
+    await page.waitForFunction(
+      () => parseFloat(document.querySelector("#distance").textContent) > 0.1,
+    );
+    await page.selectOption("#world", "line_follower.sdf");
+    assert.ok(await page.isVisible("#course"));
+    await page.click("#play");
+    await page.waitForFunction(
+      () => parseFloat(document.querySelector("#time").textContent) > 0.1,
     );
     await page.click("#restart");
     await page.waitForFunction(
@@ -192,7 +215,7 @@ try {
     );
   }
   console.log(
-    "Passed: all sidebar and mesh selections, routes, theme, simulation and controls",
+    "Passed: all sidebar and mesh selections, routes, theme, both simulation worlds and controls",
   );
   await page.setViewportSize({ width: 390, height: 844 });
   if (hosted) {

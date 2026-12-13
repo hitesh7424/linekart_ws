@@ -127,6 +127,10 @@
       <aside class="simulation">
         <section class="card control">
           <h2><i data-lucide="activity"></i>Simulation</h2>
+          <label class="world-picker" for="world">
+            World
+            <select id="world" disabled></select>
+          </label>
           <div class="readouts">
             <div>Physics <strong id="state">Loading…</strong></div>
             <div>Time <strong id="time">0.00 s</strong></div>
@@ -157,16 +161,12 @@
           </div>
         </section>
         <section class="card notes">
-          <h2><i data-lucide="route"></i>Line following</h2>
-          <p>
-            A virtual controller steers the two wheels around the marked track
-            using the robot’s simulated pose.
-          </p>
-          <p>
-            The browser model uses the Xacro masses and geometry with simulated
-            motors and contact forces. It runs locally and has no connection to
-            hardware.
-          </p>
+          <h2><i data-lucide="route"></i><span id="drive-mode">World</span></h2>
+          <svg id="course" aria-label="Course and robot position" role="img" hidden>
+            <polygon></polygon>
+            <circle></circle>
+          </svg>
+          <p id="drive-info" role="status">Loading simulation…</p>
         </section>
       </aside>
     </main>

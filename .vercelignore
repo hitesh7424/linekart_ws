@@ -1,4 +1,4 @@
-# Only send the website and the model it expands.
+# Only send the website and its robot and world sources.
 /*
 !/vercel.json
 !/src/
@@ -6,6 +6,7 @@
 !/src/linekart/
 /src/linekart/*
 !/src/linekart/urdf/
+!/src/linekart/worlds/
 !/website/
 /website/node_modules/
 /website/dist/

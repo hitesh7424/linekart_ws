@@ -585,6 +585,44 @@ output {
   border-top: 1px solid var(--edge);
   padding-top: 20px;
 }
+.control .world-picker {
+  align-items: center;
+  margin: 0 0 5px;
+  padding: 0;
+  border: 0;
+}
+#world {
+  background: var(--solid);
+  color: var(--text);
+  border: 1px solid var(--edge);
+  border-radius: 8px;
+  padding: 8px 10px;
+  font: 500 14px Inter;
+  cursor: pointer;
+  width: 70%;
+}
+#world:is(:hover, :focus-visible) {
+  border-color: var(--accent);
+}
+#course {
+  width: 100%;
+  height: clamp(62px, 10vh, 104px);
+  margin-top: 12px;
+  fill: none;
+  stroke: var(--quiet);
+  stroke-width: 0.09;
+  stroke-linejoin: round;
+}
+#course[hidden] {
+  display: none;
+}
+#course circle {
+  fill: var(--accent);
+  stroke: var(--solid);
+}
+.sim #scene {
+  mask-image: radial-gradient(ellipse 71% 66% at 50% 54%, black 28%, transparent 95%);
+}
 input {
   accent-color: var(--accent);
   width: 100%;
