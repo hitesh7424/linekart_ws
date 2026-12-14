@@ -24,13 +24,7 @@
   lazy: true
   direction: GZ_TO_ROS
 
-# Odometry TF transform: odom -> base_footprint (Gazebo -> ROS 2)
-- ros_topic_name: "/tf"
-  gz_topic_name: "/tf"
-  ros_type_name: "tf2_msgs/msg/TFMessage"
-  gz_type_name: "gz.msgs.Pose_V"
-  lazy: true
-  direction: GZ_TO_ROS
+# Odometry TF is published by robot_localization (ekf_filter_node) from /odom + /imu.
 
 # Wheel joint states (Gazebo -> ROS 2)
 - ros_topic_name: "/joint_states"
@@ -40,15 +34,8 @@
   lazy: true
   direction: GZ_TO_ROS
 
-# Front camera image (Gazebo -> ROS 2)
-- ros_topic_name: "/camera/image_raw"
-  gz_topic_name: "/camera/image_raw"
-  ros_type_name: "sensor_msgs/msg/Image"
-  gz_type_name: "gz.msgs.Image"
-  lazy: true
-  direction: GZ_TO_ROS
-
 # Front camera intrinsics / info (Gazebo -> ROS 2)
+# Note: /camera/image_raw (and /camera/image_raw/compressed) is bridged by ros_gz_image.
 - ros_topic_name: "/camera/camera_info"
   gz_topic_name: "/camera/camera_info"
   ros_type_name: "sensor_msgs/msg/CameraInfo"

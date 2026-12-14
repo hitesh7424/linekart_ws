@@ -5,7 +5,7 @@ from launch.actions import DeclareLaunchArgument, IncludeLaunchDescription
 from launch.conditions import IfCondition
 from launch.launch_description_sources import PythonLaunchDescriptionSource
 from launch.substitutions import Command, FindExecutable, LaunchConfiguration
-from launch_ros.actions import Node
+from launch_ros.actions import LifecycleNode, Node
 from launch_ros.parameter_descriptions import ParameterValue
 
 
@@ -14,8 +14,9 @@ def generate_launch_description():
     pkg_ros_gz_sim = get_package_share_directory('ros_gz_sim')
 
     model_path = os.path.join(pkg_linekart, 'urdf', 'linekart.urdf.xacro')
-    default_world_path = os.path.join(pkg_linekart, 'worlds', 'line_follower.sdf')
+    default_world_path = os.path.join(pkg_linekart, 'worlds', 'factory_warehouse.sdf')
     bridge_config_path = os.path.join(pkg_linekart, 'configs', 'gz_bridge.yaml')
+    ekf_config_path = os.path.join(pkg_linekart, 'configs', 'ekf.yaml')
 
     use_rviz = LaunchConfiguration('use_rviz')
     world = LaunchConfiguration('world')
@@ -67,6 +68,24 @@ def generate_launch_description():
         }],
     )
 
+    gz_image_bridge = Node(
+        package='ros_gz_image',
+        executable='image_bridge',
+        output='screen',
+        arguments=['/camera/image_raw'],
+        parameters=[{'use_sim_time': True}],
+    )
+
+    ekf_node = LifecycleNode(
+        package='robot_localization',
+        executable='ekf_node',
+        name='ekf_filter_node',
+        namespace='',
+        output='screen',
+        autostart=True,
+        parameters=[ekf_config_path],
+    )
+
     rviz = Node(
         package='rviz2',
         executable='rviz2',
@@ -91,5 +110,7 @@ def generate_launch_description():
         robot_state_publisher,
         spawn_robot,
         gz_bridge,
+        gz_image_bridge,
+        ekf_node,
         rviz,
     ])

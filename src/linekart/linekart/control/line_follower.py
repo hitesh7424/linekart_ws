@@ -1,12 +1,15 @@
 import math
 import cv2
 import numpy as np
-from cv_bridge import CvBridge
 import rclpy
 from rclpy.node import Node
 from rclpy.qos import QoSProfile, ReliabilityPolicy, HistoryPolicy
-from geometry_msgs.msg import Twist
-from sensor_msgs.msg import Image
+from geometry_msgs.msg import PoseStamped, Twist
+from nav_msgs.msg import Odometry, Path
+from rcl_interfaces.msg import SetParametersResult
+from sensor_msgs.msg import CompressedImage, Image
+from std_msgs.msg import Header
+from std_srvs.srv import Trigger
 
 
 class LineFollower(Node):
@@ -30,13 +33,16 @@ class LineFollower(Node):
         self.declare_parameter('roi_bottom_ratio', 0.95)
         self.declare_parameter('min_contour_area', 150.0)
         self.declare_parameter('publish_debug_image', True)
+        self.declare_parameter('path_min_dist', 0.02)
+        self.declare_parameter('max_path_poses', 5000)
 
-        self.bridge = CvBridge()
         self.prev_error = 0.0
         self.integral = 0.0
         self.last_error = 0.0
         self.last_time = None
         self.lost_since = None
+        self.path_msg = Path()
+        self.last_path_xy: tuple[float, float] | None = None
 
         image_qos = QoSProfile(
             reliability=ReliabilityPolicy.BEST_EFFORT,
@@ -46,17 +52,87 @@ class LineFollower(Node):
 
         self.cmd_pub = self.create_publisher(Twist, '/cmd_vel', 10)
         self.debug_pub = self.create_publisher(Image, '/line_follower/debug_image', 1)
+        self.path_pub = self.create_publisher(Path, '/line_follower/path', 10)
         self.image_sub = self.create_subscription(
-            Image,
-            '/camera/image_raw',
+            CompressedImage,
+            '/camera/image_raw/compressed',
             self._image_callback,
             image_qos,
         )
+        self.odom_sub = self.create_subscription(
+            Odometry,
+            '/odometry/filtered',
+            self._odom_callback,
+            10,
+        )
+        self.clear_path_srv = self.create_service(
+            Trigger,
+            '/line_follower/clear_path',
+            self._clear_path_callback,
+        )
+        self.add_on_set_parameters_callback(self._on_param_change)
 
-        self.get_logger().info('LineFollower node started, waiting for /camera/image_raw...')
+        self.get_logger().info('LineFollower node started, waiting for /camera/image_raw/compressed...')
 
-    def _image_callback(self, msg: Image) -> None:
-        frame = self.bridge.imgmsg_to_cv2(msg, desired_encoding='bgr8')
+    def _on_param_change(self, params) -> SetParametersResult:
+        for param in params:
+            self.get_logger().info(f'Updated {param.name} = {param.value}')
+        return SetParametersResult(successful=True)
+
+    def _clear_path_callback(self, _req: Trigger.Request, res: Trigger.Response) -> Trigger.Response:
+        self.path_msg.poses.clear()
+        self.last_path_xy = None
+        self.path_pub.publish(self.path_msg)
+        res.success = True
+        res.message = 'Cleared recorded path'
+        return res
+
+    def _odom_callback(self, msg: Odometry) -> None:
+        x = msg.pose.pose.position.x
+        y = msg.pose.pose.position.y
+        min_dist = float(self.get_parameter('path_min_dist').value)
+
+        if self.last_path_xy is not None:
+            dx = x - self.last_path_xy[0]
+            dy = y - self.last_path_xy[1]
+            if math.hypot(dx, dy) < min_dist:
+                return
+
+        pose = PoseStamped()
+        pose.header = msg.header
+        pose.pose = msg.pose.pose
+
+        self.path_msg.header = msg.header
+        self.path_msg.poses.append(pose)
+
+        max_poses = int(self.get_parameter('max_path_poses').value)
+        if max_poses > 0 and len(self.path_msg.poses) > max_poses:
+            self.path_msg.poses = self.path_msg.poses[-max_poses:]
+
+        self.last_path_xy = (x, y)
+        self.path_pub.publish(self.path_msg)
+
+    def _compressed_to_bgr(self, msg: CompressedImage) -> np.ndarray | None:
+        buf = np.frombuffer(msg.data, dtype=np.uint8)
+        img = cv2.imdecode(buf, cv2.IMREAD_COLOR)
+        if img is None:
+            self.get_logger().warn('Failed to decode CompressedImage', throttle_duration_sec=5.0)
+        return img
+
+    def _bgr_to_imgmsg(self, bgr: np.ndarray, header: Header) -> Image:
+        msg = Image()
+        msg.header = header
+        msg.height, msg.width = bgr.shape[:2]
+        msg.encoding = 'bgr8'
+        msg.is_bigendian = 0
+        msg.step = msg.width * 3
+        msg.data = bgr.tobytes()
+        return msg
+
+    def _image_callback(self, msg: CompressedImage) -> None:
+        frame = self._compressed_to_bgr(msg)
+        if frame is None:
+            return
         height, width = frame.shape[:2]
 
         roi_top = int(height * self.get_parameter('roi_top_ratio').value)
@@ -144,11 +220,12 @@ class LineFollower(Node):
         self.cmd_pub.publish(twist)
 
         if self.get_parameter('publish_debug_image').value:
-            self._publish_debug(frame, roi_top, roi_bottom, cx_global, cy_global, twist)
+            self._publish_debug(frame, msg.header, roi_top, roi_bottom, cx_global, cy_global, twist)
 
     def _publish_debug(
         self,
         frame: np.ndarray,
+        header: Header,
         roi_top: int,
         roi_bottom: int,
         cx: int | None,
@@ -169,8 +246,7 @@ class LineFollower(Node):
             color = (0, 0, 255)
 
         cv2.putText(debug, status, (10, 30), cv2.FONT_HERSHEY_SIMPLEX, 0.8, color, 2)
-        debug_msg = self.bridge.cv2_to_imgmsg(debug, encoding='bgr8')
-        self.debug_pub.publish(debug_msg)
+        self.debug_pub.publish(self._bgr_to_imgmsg(debug, header))
 
     def stop_robot(self) -> None:
         self.cmd_pub.publish(Twist())
