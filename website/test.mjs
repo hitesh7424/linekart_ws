@@ -1,4 +1,6 @@
+import { verifyDashboard } from "./test-dashboard.mjs";
 import assert from "node:assert/strict";
+import { load } from "js-yaml";
 import { chromium } from "playwright-core";
 import { preview, createServer } from "vite";
 import { pathToFileURL } from "node:url";
@@ -58,9 +60,26 @@ try {
     // The raw frame has a dark stripe in the middle and light ground on both sides.
     assert.ok((await pixel(320, 370))[0] < 65);
     assert.ok((await pixel(100, 370))[0] > 150);
+    // Check the configured crop and the centroid of the raw stripe independently.
+    const parameters = load(await readFile(fixture ? join(fixture, "line_follower.yaml")
+      : "../src/linekart/configs/line_follower.yaml", "utf8")).line_follower.ros__parameters;
+    const top = Math.trunc(parameters.roi_top_ratio * 480);
+    const bottom = Math.trunc(parameters.roi_bottom_ratio * 480);
+    const stripeY = await camera.evaluate((el, [top, bottom, threshold]) => {
+      const pixels = el.getContext("2d").getImageData(0, top, el.width, bottom - top).data;
+      let sum = 0, count = 0;
+      for (let i = 0; i < pixels.length; i += 4) {
+        if (pixels[i] <= threshold) {
+          sum += Math.floor(i / (4 * el.width));
+          count++;
+        }
+      }
+      return top + Math.round(sum / count);
+    }, [top, bottom, parameters.black_threshold]);
+    assert.ok(stripeY > top && stripeY < bottom);
     await page.click('[data-view="debug"]');
-    assert.deepEqual(await pixel(100, 264), [0, 200, 255]);
-    assert.deepEqual(await pixel(320, 370), [0, 255, 0]);
+    assert.deepEqual(await pixel(100, top), [0, 200, 255]);
+    assert.deepEqual(await pixel(320, stripeY), [0, 255, 0]);
     assert.equal(await page.inputValue("#world"), "line_follower.sdf");
     assert.ok(await page.isVisible("#course"));
     const start = await page.getAttribute("#course circle", "cx");
@@ -133,6 +152,7 @@ try {
     server = await preview({ preview: { host: "127.0.0.1" } });
   }
   const site = deployment || server.resolvedUrls.local[0];
+  await verifyDashboard(browser, site);
   await page.goto(site);
   await page.waitForSelector("#parts img[src]");
   const expectedLinks = [

@@ -1,52 +1,182 @@
-# ros_gz_bridge configuration for linekart
-# Maps topics between Gazebo Transport and ROS 2.
-
-# Simulation clock (Gazebo -> ROS 2)
+# ros_gz_bridge configuration for 4-robot fleet (lk01..lk04)
 - ros_topic_name: "/clock"
   gz_topic_name: "/clock"
   ros_type_name: "rosgraph_msgs/msg/Clock"
   gz_type_name: "gz.msgs.Clock"
   direction: GZ_TO_ROS
 
-# Differential drive velocity commands (ROS 2 -> Gazebo)
-- ros_topic_name: "/cmd_vel"
-  gz_topic_name: "/cmd_vel"
+# --- lk01 ---
+- ros_topic_name: "/lk01/cmd_vel"
+  gz_topic_name: "/lk01/cmd_vel"
   ros_type_name: "geometry_msgs/msg/Twist"
   gz_type_name: "gz.msgs.Twist"
   lazy: true
   direction: ROS_TO_GZ
-
-# Differential drive odometry (Gazebo -> ROS 2)
-- ros_topic_name: "/odom"
-  gz_topic_name: "/odom"
+- ros_topic_name: "/lk01/odom"
+  gz_topic_name: "/lk01/odom"
   ros_type_name: "nav_msgs/msg/Odometry"
   gz_type_name: "gz.msgs.Odometry"
   lazy: true
   direction: GZ_TO_ROS
-
-# Odometry TF is published by robot_localization (ekf_filter_node) from /odom + /imu.
-
-# Wheel joint states (Gazebo -> ROS 2)
-- ros_topic_name: "/joint_states"
-  gz_topic_name: "/joint_states"
+- ros_topic_name: "/tf"
+  gz_topic_name: "/lk01/tf"
+  ros_type_name: "tf2_msgs/msg/TFMessage"
+  gz_type_name: "gz.msgs.Pose_V"
+  lazy: true
+  direction: GZ_TO_ROS
+- ros_topic_name: "/lk01/joint_states"
+  gz_topic_name: "/lk01/joint_states"
   ros_type_name: "sensor_msgs/msg/JointState"
   gz_type_name: "gz.msgs.Model"
   lazy: true
   direction: GZ_TO_ROS
-
-# Front camera intrinsics / info (Gazebo -> ROS 2)
-# Note: /camera/image_raw (and /camera/image_raw/compressed) is bridged by ros_gz_image.
-- ros_topic_name: "/camera/camera_info"
-  gz_topic_name: "/camera/camera_info"
+- ros_topic_name: "/lk01/camera/camera_info"
+  gz_topic_name: "/lk01/camera/camera_info"
   ros_type_name: "sensor_msgs/msg/CameraInfo"
   gz_type_name: "gz.msgs.CameraInfo"
   lazy: true
   direction: GZ_TO_ROS
-
-# IMU sensor data (Gazebo -> ROS 2)
-- ros_topic_name: "/imu"
-  gz_topic_name: "/imu"
+- ros_topic_name: "/lk01/imu"
+  gz_topic_name: "/lk01/imu"
   ros_type_name: "sensor_msgs/msg/Imu"
   gz_type_name: "gz.msgs.IMU"
+  lazy: true
+  direction: GZ_TO_ROS
+- ros_topic_name: "/lk01/ir/image_raw"
+  gz_topic_name: "/lk01/ir/image_raw"
+  ros_type_name: "sensor_msgs/msg/Image"
+  gz_type_name: "gz.msgs.Image"
+  lazy: true
+  direction: GZ_TO_ROS
+
+# --- lk02 ---
+- ros_topic_name: "/lk02/cmd_vel"
+  gz_topic_name: "/lk02/cmd_vel"
+  ros_type_name: "geometry_msgs/msg/Twist"
+  gz_type_name: "gz.msgs.Twist"
+  lazy: true
+  direction: ROS_TO_GZ
+- ros_topic_name: "/lk02/odom"
+  gz_topic_name: "/lk02/odom"
+  ros_type_name: "nav_msgs/msg/Odometry"
+  gz_type_name: "gz.msgs.Odometry"
+  lazy: true
+  direction: GZ_TO_ROS
+- ros_topic_name: "/tf"
+  gz_topic_name: "/lk02/tf"
+  ros_type_name: "tf2_msgs/msg/TFMessage"
+  gz_type_name: "gz.msgs.Pose_V"
+  lazy: true
+  direction: GZ_TO_ROS
+- ros_topic_name: "/lk02/joint_states"
+  gz_topic_name: "/lk02/joint_states"
+  ros_type_name: "sensor_msgs/msg/JointState"
+  gz_type_name: "gz.msgs.Model"
+  lazy: true
+  direction: GZ_TO_ROS
+- ros_topic_name: "/lk02/camera/camera_info"
+  gz_topic_name: "/lk02/camera/camera_info"
+  ros_type_name: "sensor_msgs/msg/CameraInfo"
+  gz_type_name: "gz.msgs.CameraInfo"
+  lazy: true
+  direction: GZ_TO_ROS
+- ros_topic_name: "/lk02/imu"
+  gz_topic_name: "/lk02/imu"
+  ros_type_name: "sensor_msgs/msg/Imu"
+  gz_type_name: "gz.msgs.IMU"
+  lazy: true
+  direction: GZ_TO_ROS
+- ros_topic_name: "/lk02/ir/image_raw"
+  gz_topic_name: "/lk02/ir/image_raw"
+  ros_type_name: "sensor_msgs/msg/Image"
+  gz_type_name: "gz.msgs.Image"
+  lazy: true
+  direction: GZ_TO_ROS
+
+# --- lk03 ---
+- ros_topic_name: "/lk03/cmd_vel"
+  gz_topic_name: "/lk03/cmd_vel"
+  ros_type_name: "geometry_msgs/msg/Twist"
+  gz_type_name: "gz.msgs.Twist"
+  lazy: true
+  direction: ROS_TO_GZ
+- ros_topic_name: "/lk03/odom"
+  gz_topic_name: "/lk03/odom"
+  ros_type_name: "nav_msgs/msg/Odometry"
+  gz_type_name: "gz.msgs.Odometry"
+  lazy: true
+  direction: GZ_TO_ROS
+- ros_topic_name: "/tf"
+  gz_topic_name: "/lk03/tf"
+  ros_type_name: "tf2_msgs/msg/TFMessage"
+  gz_type_name: "gz.msgs.Pose_V"
+  lazy: true
+  direction: GZ_TO_ROS
+- ros_topic_name: "/lk03/joint_states"
+  gz_topic_name: "/lk03/joint_states"
+  ros_type_name: "sensor_msgs/msg/JointState"
+  gz_type_name: "gz.msgs.Model"
+  lazy: true
+  direction: GZ_TO_ROS
+- ros_topic_name: "/lk03/camera/camera_info"
+  gz_topic_name: "/lk03/camera/camera_info"
+  ros_type_name: "sensor_msgs/msg/CameraInfo"
+  gz_type_name: "gz.msgs.CameraInfo"
+  lazy: true
+  direction: GZ_TO_ROS
+- ros_topic_name: "/lk03/imu"
+  gz_topic_name: "/lk03/imu"
+  ros_type_name: "sensor_msgs/msg/Imu"
+  gz_type_name: "gz.msgs.IMU"
+  lazy: true
+  direction: GZ_TO_ROS
+- ros_topic_name: "/lk03/ir/image_raw"
+  gz_topic_name: "/lk03/ir/image_raw"
+  ros_type_name: "sensor_msgs/msg/Image"
+  gz_type_name: "gz.msgs.Image"
+  lazy: true
+  direction: GZ_TO_ROS
+
+# --- lk04 ---
+- ros_topic_name: "/lk04/cmd_vel"
+  gz_topic_name: "/lk04/cmd_vel"
+  ros_type_name: "geometry_msgs/msg/Twist"
+  gz_type_name: "gz.msgs.Twist"
+  lazy: true
+  direction: ROS_TO_GZ
+- ros_topic_name: "/lk04/odom"
+  gz_topic_name: "/lk04/odom"
+  ros_type_name: "nav_msgs/msg/Odometry"
+  gz_type_name: "gz.msgs.Odometry"
+  lazy: true
+  direction: GZ_TO_ROS
+- ros_topic_name: "/tf"
+  gz_topic_name: "/lk04/tf"
+  ros_type_name: "tf2_msgs/msg/TFMessage"
+  gz_type_name: "gz.msgs.Pose_V"
+  lazy: true
+  direction: GZ_TO_ROS
+- ros_topic_name: "/lk04/joint_states"
+  gz_topic_name: "/lk04/joint_states"
+  ros_type_name: "sensor_msgs/msg/JointState"
+  gz_type_name: "gz.msgs.Model"
+  lazy: true
+  direction: GZ_TO_ROS
+- ros_topic_name: "/lk04/camera/camera_info"
+  gz_topic_name: "/lk04/camera/camera_info"
+  ros_type_name: "sensor_msgs/msg/CameraInfo"
+  gz_type_name: "gz.msgs.CameraInfo"
+  lazy: true
+  direction: GZ_TO_ROS
+- ros_topic_name: "/lk04/imu"
+  gz_topic_name: "/lk04/imu"
+  ros_type_name: "sensor_msgs/msg/Imu"
+  gz_type_name: "gz.msgs.IMU"
+  lazy: true
+  direction: GZ_TO_ROS
+- ros_topic_name: "/lk04/ir/image_raw"
+  gz_topic_name: "/lk04/ir/image_raw"
+  ros_type_name: "sensor_msgs/msg/Image"
+  gz_type_name: "gz.msgs.Image"
   lazy: true
   direction: GZ_TO_ROS

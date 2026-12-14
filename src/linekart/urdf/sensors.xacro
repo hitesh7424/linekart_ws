@@ -3,5 +3,6 @@
 
   <xacro:include filename="sensors/camera.xacro"/>
   <xacro:include filename="sensors/imu.xacro"/>
+  <xacro:include filename="sensors/ir.xacro"/>
 
 </robot>

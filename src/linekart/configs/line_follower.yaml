@@ -10,10 +10,15 @@ line_follower:
     speed_turn_gain: 0.75
     search_angular_vel: 0.5
     lost_timeout_sec: 3.0
-    black_threshold: 65
-    roi_top_ratio: 0.55
+    black_threshold: 45
+    roi_top_ratio: 0.45
     roi_bottom_ratio: 0.95
     min_contour_area: 150.0
     publish_debug_image: true
     path_min_dist: 0.02
     max_path_poses: 5000
+    goal_tolerance: 0.30
+    waypoint_radius: 0.35
+    battery_runtime_sec: 120.0
+    low_battery_threshold: 20.0
+    charge_rate_per_sec: 10.0

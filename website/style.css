@@ -1,3 +1,4 @@
+@import './dashboard.css';
 @font-face {
   font-family: Space;
   src: url('@fontsource-variable/space-grotesk/files/space-grotesk-latin-wght-normal.woff2');

@@ -1,0 +1,82 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 458" role="group" aria-label="Dual-lane factory schematic">
+  <defs>
+    <pattern id="fine-grid" patternUnits="userSpaceOnUse" width="20" height="20">
+      <path d="M0 20V0H20" fill="none" stroke="#27303a" stroke-width=".9"/>
+    </pattern>
+    <pattern id="hatch" patternUnits="userSpaceOnUse" width="6" height="6">
+      <path d="M0 6L6 0" stroke="#39424d"/>
+    </pattern>
+    <g id="rack" stroke="#485463">
+      <rect width="46" height="25" rx="2" fill="#222b36"/>
+      <path d="M2 3H44M2 22H44M15 3V22M31 3V22"/>
+    </g>
+    <g id="bench" stroke="#485463">
+      <rect width="30" height="22" rx="2" fill="#222b36"/>
+      <rect x="7" y="-4" width="16" height="12" rx="2" fill="#323e4c"/>
+    </g>
+    <g id="dock">
+      <rect x="-14" y="-12" width="28" height="24" rx="3" fill="#1b2730" stroke="#526575"/>
+      <path fill="#92a4b6" d="M2 -8L-6 1H-1L-2 8L6 -2H1Z"/>
+    </g>
+    <path id="lane" d="M132 160H596Q604 160 604 168V328Q604 336 596 336H132Q124 336 124 328V168Q124 160 132 160Z
+      M156 184H572Q580 184 580 192V304Q580 312 572 312H156Q148 312 148 304V192Q148 184 156 184Z
+      M180 160V184M260 160V184M340 160V336M420 160V184M500 160V184
+      M180 312V336M260 312V336M420 312V336M500 312V336M124 248H148M580 248H604
+      M300 184V210M380 184V210M300 286V312M380 286V312"/>
+    <path id="arrow" d="M-3 -4L2 0L-3 4" fill="none" stroke="#9cabb8" stroke-width="2"/>
+    <g id="junction" fill="#1a222b" stroke="#758595" stroke-width="1.5">
+      <circle r="3"/><circle cy="24" r="3"/>
+    </g>
+    <g id="junctions">
+      <use href="#junction" x="180"/><use href="#junction" x="260"/>
+      <use href="#junction" x="340"/><use href="#junction" x="420"/><use href="#junction" x="500"/>
+    </g>
+  </defs>
+  <rect x="-3000" y="-3000" width="6000" height="6000" fill="url(#fine-grid)"/>
+  <g stroke="#46515f" fill="none">
+    <rect x="16" y="16" width="688" height="424" rx="5" stroke-width="3"/>
+    <path d="M16 80V16H80M640 16H704V80M16 376V440H80M640 440H704V376" stroke="#778494" stroke-width="3"/>
+    <g stroke-dasharray="5 4" fill="#171e27">
+      <rect x="108" y="38" width="128" height="68" rx="3"/>
+      <rect x="268" y="38" width="144" height="68" rx="3"/>
+      <rect x="468" y="38" width="112" height="68" rx="3"/>
+      <rect x="28" y="196" width="64" height="104" rx="3"/>
+      <rect x="634" y="196" width="58" height="104" rx="3"/>
+      <rect x="163" y="374" width="124" height="52" rx="3"/>
+      <rect x="365" y="374" width="163" height="52" rx="3"/>
+    </g>
+    <path fill="url(#hatch)" d="M32 38h54v68H32zM602 38h80v68h-80zM32 374h108v52H32zM552 374h130v52H552z"/>
+  </g>
+  <use href="#rack" x="117" y="49"/><use href="#rack" x="181" y="49"/>
+  <use href="#bench" x="284" y="54"/><use href="#bench" x="325" y="54"/><use href="#bench" x="366" y="54"/>
+  <use href="#rack" x="501" y="49"/>
+  <use href="#rack" x="37" y="206"/><use href="#rack" x="37" y="264"/>
+  <use href="#bench" x="648" y="210"/><use href="#bench" x="648" y="268"/>
+  <use href="#bench" x="183" y="384"/><use href="#bench" x="237" y="384"/>
+  <use href="#rack" x="374" y="380"/><use href="#rack" x="424" y="380"/><use href="#rack" x="474" y="380"/>
+  <g fill="#94a1b1" text-anchor="middle" font-family="Plex,monospace" font-size="12" letter-spacing="1">
+    <text x="172" y="95">MATERIALS</text><text x="340" y="95">ASSEMBLY</text><text x="524" y="95">QUALITY</text>
+    <text x="60" y="252">DOCK</text><text x="663" y="252">PACK</text>
+    <text x="225" y="420">MAINTENANCE</text><text x="447" y="420">FINISHED GOODS</text>
+  </g>
+  <use href="#lane" fill="none" stroke="#222e39" stroke-width="10"/>
+  <use href="#lane" fill="none" stroke="#627689" stroke-width="2"/>
+  <use href="#junctions" y="160"/><use href="#junctions" y="312"/>
+  <use href="#arrow" x="218" y="160"/><use href="#arrow" x="460" y="160"/>
+  <use href="#arrow" transform="translate(540 184) rotate(180)"/>
+  <use href="#arrow" transform="translate(220 184) rotate(180)"/>
+  <use href="#arrow" transform="translate(124 214) rotate(-90)"/>
+  <use href="#arrow" transform="translate(148 282) rotate(90)"/>
+  <use href="#arrow" transform="translate(604 282) rotate(90)"/>
+  <use href="#arrow" transform="translate(580 214) rotate(-90)"/>
+  <use href="#arrow" x="218" y="312"/><use href="#arrow" x="460" y="312"/>
+  <use href="#arrow" transform="translate(220 336) rotate(180)"/>
+  <use href="#arrow" transform="translate(540 336) rotate(180)"/>
+  <use href="#dock" x="300" y="210"/><use href="#dock" x="380" y="210"/>
+  <use href="#dock" x="300" y="286"/><use href="#dock" x="380" y="286"/>
+  <g stroke="#71808e" stroke-width="1.5" fill="none">
+    <path d="M43 148V123M37 129L43 123L49 129M43 148H68M62 142L68 148L62 154M626 144V150H666V144"/>
+  </g>
+  <text x="646" y="140" fill="#94a1b1" text-anchor="middle" font-family="Plex,monospace" font-size="12">1 m</text>
+  <g id="markers"/>
+</svg>

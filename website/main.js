@@ -2,6 +2,7 @@ import {
   createIcons,
   createElement,
   Sun,
+  Radio, Plug, CircleStop, Map, Minus, Plus, Scan, Gamepad2, MoveUp, RotateCw, MoveDown, Keyboard,
   Moon,
   ArrowUpRight,
   Layers,
@@ -23,6 +24,7 @@ import {
   Copy,
   Check,
 } from 'lucide'
+import { createDashboard } from './dashboard.js'
 import { parts, source } from './model.js'
 import { createViewer } from './viewer.js'
 
@@ -42,6 +44,7 @@ for (const [index, part] of parts.entries()) {
 createIcons({
   icons: {
     Sun,
+    Radio, Plug, CircleStop, Map, Minus, Plus, Scan, Gamepad2, MoveUp, RotateCw, MoveDown, Keyboard,
     ArrowUpRight,
     Layers,
     ChevronLeft,
@@ -184,15 +187,20 @@ document.addEventListener('keydown', (e) => {
   }
 })
 
-let physics, loading
+let physics, loading, dashboard
 async function navigate() {
-  const route = ['documentation', 'about', 'simulation'].includes(location.hash.slice(1))
+  const route = ['documentation', 'about', 'simulation', 'dashboard'].includes(location.hash.slice(1))
     ? location.hash.slice(1)
     : 'home'
   const sim = route === 'simulation'
   const reading = ['documentation', 'about'].includes(route)
+  const fleet = route === 'dashboard'
+  $('#dashboard').hidden = !fleet
+  $('.system span').hidden = fleet
+  if (fleet) dashboard ??= createDashboard()
+  dashboard?.setVisible(fleet)
   document.body.classList.toggle('sim', sim)
-  document.body.classList.toggle('reading', reading)
+  document.body.classList.toggle('reading', reading || fleet)
   for (const a of document.querySelectorAll('nav a')) {
     if (a.hash === '#' + route) a.setAttribute('aria-current', 'page')
     else a.removeAttribute('aria-current')
@@ -200,7 +208,7 @@ async function navigate() {
   for (const article of document.querySelectorAll('article')) article.hidden = article.id !== route
   window.scrollTo(0, 0)
   physics?.pause()
-  if (reading) return
+  if (reading || fleet) return
   if (!viewer) {
     try {
       viewer = createViewer(select)

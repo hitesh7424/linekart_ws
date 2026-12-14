@@ -25,6 +25,7 @@
       <a class="brand" href="#home"><img src="./mark.svg" alt="" />LineCart</a>
       <nav>
         <a href="#home">Home</a><a href="#simulation">Live Simulation</a>
+        <a href="#dashboard">Dashboard</a>
         <a href="#documentation">Documentation</a><a href="#about">About</a>
       </nav>
       <div class="system">
@@ -194,6 +195,72 @@
       ></a>
     </footer>
 
+    <div id="dashboard" role="main" hidden>
+      <div class="dash-top">
+        <h1>Fleet control<span>.</span></h1>
+        <form id="bridge-form">
+          <label for="bridge-url"><i data-lucide="radio"></i>ROS 2 bridge</label>
+          <input id="bridge-url" type="url" required spellcheck="false" autocomplete="off" />
+          <button id="connect" class="primary"><i data-lucide="plug"></i><span>Connect</span></button>
+        </form>
+      </div>
+
+      <div class="dash-grid">
+        <section class="fleet-panel">
+          <h2><i data-lucide="boxes"></i>Robot fleet <small>04</small></h2>
+          <div id="robot-list"></div>
+          <button id="stop-fleet"><i data-lucide="circle-stop"></i>Stop all robots</button>
+        </section>
+
+        <section class="map-panel">
+          <h2>
+            <i data-lucide="map"></i>Factory floor
+            <span id="feed-mode"></span>
+            <button id="zoom-out" aria-label="Zoom out"><i data-lucide="minus"></i></button>
+            <button id="zoom-in" aria-label="Zoom in"><i data-lucide="plus"></i></button>
+            <button id="zoom-reset" aria-label="Fit map"><i data-lucide="scan"></i></button>
+          </h2>
+          <div id="floor"></div>
+        </section>
+
+        <section class="telemetry">
+          <h2><i data-lucide="activity"></i>Telemetry <code id="odom-topic"></code></h2>
+          <div class="metrics">
+            <div>Linear speed<strong id="linear"></strong>m/s</div>
+            <div>Angular speed<strong id="angular"></strong>rad/s</div>
+            <div>Heading<strong id="heading"></strong>deg</div>
+            <div>Position (X, Y)<strong id="position"></strong>m</div>
+          </div>
+        </section>
+
+        <section class="pendant">
+          <h2><i data-lucide="gamepad-2"></i>Teach pendant <small id="target-id"></small></h2>
+          <button id="manual" role="switch" aria-checked="false">Manual control<span></span></button>
+          <div id="pad">
+            <button data-drive="forward" aria-label="Forward"><i data-lucide="move-up"></i></button>
+            <button data-drive="left" aria-label="Rotate left"><i data-lucide="rotate-ccw"></i></button>
+            <button data-drive="right" aria-label="Rotate right"><i data-lucide="rotate-cw"></i></button>
+            <button data-drive="back" aria-label="Reverse"><i data-lucide="move-down"></i></button>
+            <button id="stop" aria-label="Stop selected robot">Stop</button>
+          </div>
+          <p id="drive-hint" role="status"></p>
+          <div class="limits">
+            <label for="velocity">Drive speed <output id="velocity-value"></output></label>
+            <input type="range" id="velocity" min="0.05" max="0.35" step="0.01" value="0.15" />
+            <label for="rotation">Turn speed <output id="rotation-value"></output></label>
+            <input type="range" id="rotation" min="0.1" max="1.5" step="0.05" value="0.7" />
+          </div>
+          <div class="shortcuts"><i data-lucide="keyboard"></i><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> or arrow keys</div>
+        </section>
+      </div>
+
+      <div class="dash-bottom">
+        <i data-lucide="radio"></i><span id="bridge-status" role="status"></span>
+        <button id="demo-button">Local demo</button>
+        <a href="#documentation" class="link">Setup guide <i data-lucide="arrow-up-right"></i></a>
+      </div>
+    </div>
+
     <article id="documentation" hidden>
       <div class="eyebrow">Documentation</div>
       <h1>Workspace setup<span>.</span></h1>
@@ -256,6 +323,26 @@ ros2 launch urdf_tutorial display.launch.py model:="$HOME/linekart_ws/src/lineka
       <p>
         Look for the chassis, both wheels and the rear caster assembly. The
         <a href="#simulation">MuJoCo demo</a> runs separately in this browser.
+      </p>
+      <h2>05 &nbsp; Connect the fleet dashboard</h2>
+      <p>
+        Rebuild the workspace after updating the controller. Install
+        <code>ros-lyrical-rosbridge-suite</code> and the Gazebo integration if needed.
+        Run each command in a separate terminal with the workspace sourced.
+      </p>
+      <pre>ros2 launch linekart gazebo.launch.py</pre>
+      <pre>ros2 launch linekart line_follower.launch.py</pre>
+      <pre>ros2 launch rosbridge_server rosbridge_websocket_launch.xml address:=127.0.0.1</pre>
+      <p>
+        Go to the <a href="#dashboard">dashboard</a> and connect to
+        <code>ws://127.0.0.1:9090</code> on this computer. For wireless access,
+        use a secured network and the bridge host’s private address. Use
+        <code>wss://</code> with an HTTPS site. Keep the bridge off the public internet.
+      </p>
+      <p>
+        Select a robot and enable manual control to cancel its route. Hold a
+        direction to drive and release to request zero velocity. Stop cancels
+        manual control. Use an independent stop mechanism for physical robots.
       </p>
     </article>
     <article id="about" hidden>

@@ -1,6 +1,10 @@
 <?xml version="1.0"?>
 <robot xmlns:xacro="http://www.ros.org/wiki/xacro">
 
+  <xacro:property name="ns" value="$(arg robot_ns)"/>
+  <xacro:property name="topic_prefix" value="${ns + '/' if ns != '' else ''}"/>
+  <xacro:property name="frame_prefix" value="${ns + '/' if ns != '' else ''}"/>
+
   <!-- 1. Wheel & caster friction -->
   <gazebo reference="right_wheel">
     <mu1>5.0</mu1>
@@ -29,16 +33,16 @@
       <wheel_separation>0.175</wheel_separation>
       <wheel_radius>${wheel_radius}</wheel_radius>
       <max_linear_acceleration>1.0</max_linear_acceleration>
-      <topic>cmd_vel</topic>
-      <odom_topic>odom</odom_topic>
-      <tf_topic>tf</tf_topic>
-      <frame_id>odom</frame_id>
-      <child_frame_id>base_footprint</child_frame_id>
+      <topic>${topic_prefix}cmd_vel</topic>
+      <odom_topic>${topic_prefix}odom</odom_topic>
+      <tf_topic>${topic_prefix}tf</tf_topic>
+      <frame_id>${frame_prefix}odom</frame_id>
+      <child_frame_id>${frame_prefix}base_footprint</child_frame_id>
       <odom_publish_frequency>30</odom_publish_frequency>
     </plugin>
 
     <plugin filename="gz-sim-joint-state-publisher-system" name="gz::sim::systems::JointStatePublisher">
-      <topic>joint_states</topic>
+      <topic>${topic_prefix}joint_states</topic>
       <joint_name>base_to_left_wheel</joint_name>
       <joint_name>base_to_right_wheel</joint_name>
     </plugin>
@@ -50,8 +54,8 @@
       <always_on>true</always_on>
       <update_rate>30</update_rate>
       <visualize>true</visualize>
-      <topic>camera/image_raw</topic>
-      <gz_frame_id>camera_optical_frame</gz_frame_id>
+      <topic>${topic_prefix}camera/image_raw</topic>
+      <gz_frame_id>${frame_prefix}camera_optical_frame</gz_frame_id>
       <camera>
         <horizontal_fov>1.047</horizontal_fov>
         <image>
@@ -73,8 +77,31 @@
       <always_on>true</always_on>
       <update_rate>100</update_rate>
       <visualize>true</visualize>
-      <topic>imu</topic>
-      <gz_frame_id>imu_link</gz_frame_id>
+      <topic>${topic_prefix}imu</topic>
+      <gz_frame_id>${frame_prefix}imu_link</gz_frame_id>
+    </sensor>
+  </gazebo>
+
+  <!-- 5. Bottom IR line-sensor array (32x4 grayscale downward bar) -->
+  <gazebo reference="ir_link">
+    <sensor name="ir_array" type="camera">
+      <always_on>true</always_on>
+      <update_rate>50</update_rate>
+      <visualize>false</visualize>
+      <topic>${topic_prefix}ir/image_raw</topic>
+      <gz_frame_id>${frame_prefix}ir_link</gz_frame_id>
+      <camera>
+        <horizontal_fov>1.4</horizontal_fov>
+        <image>
+          <width>32</width>
+          <height>4</height>
+          <format>L8</format>
+        </image>
+        <clip>
+          <near>0.01</near>
+          <far>1.0</far>
+        </clip>
+      </camera>
     </sensor>
   </gazebo>
 

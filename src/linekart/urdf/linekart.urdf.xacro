@@ -2,6 +2,7 @@
 <robot xmlns:xacro="http://www.ros.org/wiki/xacro" name="linekart">
 
   <xacro:arg name="use_gazebo" default="true"/>
+  <xacro:arg name="robot_ns" default=""/>
 
   <!-- 1. Variables, materials, and macros must come first -->
   <xacro:include filename="properties.xacro"/>

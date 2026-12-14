@@ -16,6 +16,26 @@ Use the local URL printed by Vite. For a static web server or a fresh portable c
 
 Run `npm test` after building. The browser test uses Chrome at `/usr/bin/google-chrome`. Set `CHROME_PATH` to use a different Chromium executable. Pass `npm test -- --dev` to test the development server and portable file.
 
+## Fleet dashboard
+
+Open **Dashboard** or append `#dashboard` to the site URL. Local demo mode uses sample data and moves the selected marker in the browser. It sends no ROS commands. The map is a schematic of `factory_dual_lane.sdf` and transforms local wheel odometry using the four dock poses from `gazebo.launch.py`. Update `fleet.js` when changing the fleet or spawn poses. It does not perform localization or obstacle detection.
+
+For the ROS 2 Lyrical simulation, install `ros-lyrical-rosbridge-suite` and the workspace's Gazebo dependencies. Build from the workspace root with `colcon build --base-paths src --packages-select linekart`. Source ROS 2 and `install/setup.bash` in three terminals and run one command in each.
+
+```sh
+ros2 launch linekart gazebo.launch.py
+ros2 launch linekart line_follower.launch.py
+ros2 launch rosbridge_server rosbridge_websocket_launch.xml address:=127.0.0.1
+```
+
+Connect to `ws://127.0.0.1:9090` from the same computer. For a phone or tablet, serve the built `dist/` over a trusted private network and use a secured bridge reachable from the device. For example, on an isolated test LAN, replace the loopback address in the launch command with the ROS host's private interface address and enter that same host in the dashboard. HTTPS pages require `wss://`. Use an authenticated proxy or VPN and restrict the bridge to the required topics and clients. Never expose an unrestricted bridge to the internet. The operator identifier coordinates tabs and provides no authentication.
+
+Select LK01–LK04, set drive and turn speeds, then enable **Manual control**. The controller cancels the current route and ignores new goals while under manual control. Hold a direction on the pad or use WASD or the arrow keys. Release to request zero velocity. Space while driving or Escape requests a stop for the selected robot. **Stop all robots** requests a stop from all four controllers. Changing robots, leaving the dashboard, or losing focus releases the manual session. Automatic routing, including low-battery return, stays on hold after manual operation or a pendant stop until the controller accepts a new explicit goal.
+
+Each namespace supplies `odom` (Odometry), `battery_state` (BatteryState), and `pendant/state` (String). The browser sends JSON in `pendant/command` (String) exclusively to the updated line follower. Keep it as the only publisher to the robot's `cmd_vel`. The browser waits for an owner acknowledgement, then sends 10 Hz velocity requests echoing the controller's monotonic tick. The controller checks expiry every 100 ms, with a 450 ms command and odometry timeout. These are initial simulation settings. A stalled controller or failed transport can prevent a zero command from reaching a drive. Hardware requires an independent stop and a driver-side command timeout.
+
+Run `python3 -m pytest -q test/test_pendant.py` from `src/linekart/` for controller tests. The website suite intercepts WebSocket traffic and never drives the ROS fleet.
+
 ## Model
 
 Edit `../src/linekart/urdf/linekart.urdf.xacro` while `npm run dev` is running. The browser automatically reloads after a save, including changes to files referenced by Xacro includes. No colcon build is required. Reloading resets the camera and the simulation. Files in `dist/` are snapshots.
