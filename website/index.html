@@ -197,44 +197,87 @@
 
     <div id="dashboard" role="main" hidden>
       <div class="dash-top">
-        <h1>Fleet control<span>.</span></h1>
+        <div class="station-title">
+          <h1>Ground station</h1>
+          <span id="feed-mode"></span>
+        </div>
         <form id="bridge-form">
           <label for="bridge-url"><i data-lucide="radio"></i>ROS 2 bridge</label>
           <input id="bridge-url" type="url" required spellcheck="false" autocomplete="off" />
           <button id="connect" class="primary"><i data-lucide="plug"></i><span>Connect</span></button>
         </form>
+        <button id="stop-fleet"><i data-lucide="circle-stop"></i>Stop all robots</button>
       </div>
 
       <div class="dash-grid">
         <section class="fleet-panel">
           <h2><i data-lucide="boxes"></i>Robot fleet <small>04</small></h2>
           <div id="robot-list"></div>
-          <button id="stop-fleet"><i data-lucide="circle-stop"></i>Stop all robots</button>
         </section>
 
         <section class="map-panel">
-          <h2>
-            <i data-lucide="map"></i>Factory floor
-            <span id="feed-mode"></span>
-            <button id="zoom-out" aria-label="Zoom out"><i data-lucide="minus"></i></button>
-            <button id="zoom-in" aria-label="Zoom in"><i data-lucide="plus"></i></button>
-            <button id="zoom-reset" aria-label="Fit map"><i data-lucide="scan"></i></button>
-          </h2>
+          <div class="map-toolbar">
+            <h2><i data-lucide="map"></i><select id="map-world" aria-label="Dashboard world"></select></h2>
+            <input hidden type="file" id="world-file" accept=".sdf,.world" aria-label="Open local world" />
+            <span id="map-telemetry"></span>
+            <button id="follow" aria-pressed="false" title="Track selected robot">
+              <i data-lucide="locate-fixed"></i><span>Follow</span>
+            </button>
+            <button id="layers" aria-label="Map layers" title="Map layers" popovertarget="layer-menu">
+              <i data-lucide="layers"></i>
+            </button>
+            <div id="layer-menu" popover>
+              <label><input type="checkbox" checked data-layer="grid"/>Grid</label>
+              <label><input type="checkbox" checked data-layer="occupancy"/>Sensor map</label>
+              <label><input type="checkbox" checked data-layer="labels"/>Labels</label>
+              <label><input type="checkbox" checked data-layer="trails"/>Motion trails</label>
+              <label><input type="checkbox" checked data-layer="routes"/>Other routes</label>
+            </div>
+            <button id="zoom-reset" aria-label="Fit map" title="Fit map"><i data-lucide="scan"></i></button>
+            <button id="expand-map" aria-label="Expand map" title="Expand map" aria-pressed="false">
+              <i data-lucide="maximize"></i><i data-lucide="minimize"></i>
+            </button>
+          </div>
           <div id="floor"></div>
-        </section>
-
-        <section class="telemetry">
-          <h2><i data-lucide="activity"></i>Telemetry <code id="odom-topic"></code></h2>
-          <div class="metrics">
-            <div>Linear speed<strong id="linear"></strong>m/s</div>
-            <div>Angular speed<strong id="angular"></strong>rad/s</div>
-            <div>Heading<strong id="heading"></strong>deg</div>
-            <div>Position (X, Y)<strong id="position"></strong>m</div>
+          <div class="map-readout">
+            <span id="scale"></span>
+            <span id="cursor-xy"></span>
+            <div class="zoom-controls">
+              <button id="zoom-out" aria-label="Zoom out" title="Zoom out"><i data-lucide="minus"></i></button>
+              <output id="zoom-level" aria-label="Map zoom"></output>
+              <button id="zoom-in" aria-label="Zoom in" title="Zoom in"><i data-lucide="plus"></i></button>
+            </div>
+          </div>
+          <div class="navigation">
+            <div class="goal-heading">
+              <label for="destination"><i data-lucide="route"></i>Route planner</label>
+              <span id="goal-status" role="status"></span>
+            </div>
+            <div class="goal-controls">
+              <select id="destination" aria-label="Destination">
+                <option value="">Choose destination</option>
+              </select>
+              <button class="primary" id="send-goal" disabled></button>
+              <button id="cancel-goal" title="Cancel route" aria-label="Cancel route" disabled>
+                <i data-lucide="circle-stop"></i>
+              </button>
+            </div>
           </div>
         </section>
 
+        <section class="telemetry">
+          <h2><i data-lucide="activity"></i>Telemetry <small id="telemetry-id"></small></h2>
+          <div class="metrics">
+            <div>Speed<strong id="linear"></strong> m/s</div>
+            <div>Turn rate<strong id="angular"></strong> rad/s</div>
+            <div>Heading<i data-lucide="navigation-2"></i><strong id="heading"></strong>°</div>
+            <div>XY<strong id="position"></strong> m</div>
+          </div>
+          <code id="odom-topic"></code>
+        </section>
+
         <section class="pendant">
-          <h2><i data-lucide="gamepad-2"></i>Teach pendant <small id="target-id"></small></h2>
+          <h2><i data-lucide="gamepad-2"></i>Drive control <small id="target-id"></small></h2>
           <button id="manual" role="switch" aria-checked="false">Manual control<span></span></button>
           <div id="pad">
             <button data-drive="forward" aria-label="Forward"><i data-lucide="move-up"></i></button>
@@ -245,10 +288,36 @@
           </div>
           <p id="drive-hint" role="status"></p>
           <div class="limits">
-            <label for="velocity">Drive speed <output id="velocity-value"></output></label>
-            <input type="range" id="velocity" min="0.05" max="0.35" step="0.01" value="0.15" />
-            <label for="rotation">Turn speed <output id="rotation-value"></output></label>
-            <input type="range" id="rotation" min="0.1" max="1.5" step="0.05" value="0.7" />
+            <div class="speed-row">
+              <label for="velocity-value">Linear <span>m/s</span></label>
+              <button aria-label="Decrease linear speed" data-step="-0.1"><i data-lucide="minus"></i></button>
+              <input id="velocity-value" type="number" inputmode="decimal" min="0" max="5" step="0.01" value="0.15" />
+              <button aria-label="Increase linear speed" data-step="0.1"><i data-lucide="plus"></i></button>
+              <input type="range" aria-label="Linear speed" id="velocity" min="0" max="5" step="0.01" value="0.15" />
+            </div>
+            <div class="speed-row">
+              <label for="rotation-value">Angular <span>rad/s</span></label>
+              <button aria-label="Decrease angular speed" data-step="-0.1"><i data-lucide="minus"></i></button>
+              <input id="rotation-value" type="number" inputmode="decimal" min="0" max="5" step="0.01" value="0.70" />
+              <button aria-label="Increase angular speed" data-step="0.1"><i data-lucide="plus"></i></button>
+              <input type="range" aria-label="Angular speed" id="rotation" min="0" max="5" step="0.01" value="0.70" />
+            </div>
+          </div>
+          <div class="mission-actions">
+            <button id="return-home"><i data-lucide="house"></i>Return home</button>
+            <button id="failsafes" popovertarget="fault-panel"><i data-lucide="shield-alert"></i>Failsafes</button>
+          </div>
+          <div id="fault-panel" popover>
+            <h2>Simulated failsafes <small id="fault-id"></small></h2>
+            <p id="fault-status" role="status"></p>
+            <div class="fault-actions">
+              <button data-fault="estop"><i data-lucide="circle-stop"></i>Emergency stop</button>
+              <button data-fault="collision">Collision</button>
+              <button data-fault="line_lost">Line lost</button>
+              <button data-fault="battery_down">Low battery</button>
+              <button data-fault="battery_dead">Battery dead</button>
+              <button data-fault="clear">Clear faults</button>
+            </div>
           </div>
           <div class="shortcuts"><i data-lucide="keyboard"></i><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> or arrow keys</div>
         </section>
@@ -256,6 +325,7 @@
 
       <div class="dash-bottom">
         <i data-lucide="radio"></i><span id="bridge-status" role="status"></span>
+        <button id="cancel-retry" hidden>Cancel retry</button>
         <button id="demo-button">Local demo</button>
         <a href="#documentation" class="link">Setup guide <i data-lucide="arrow-up-right"></i></a>
       </div>
@@ -321,28 +391,59 @@ export PATH="/opt/ros/lyrical/bin:$PATH"
 ros2 launch urdf_tutorial display.launch.py model:="$HOME/linekart_ws/src/linekart/urdf/linekart.urdf.xacro"</pre
       >
       <p>
-        Look for the chassis, both wheels and the rear caster assembly. The
+        Look for the chassis, both wheels and the front caster assembly. The
         <a href="#simulation">MuJoCo demo</a> runs separately in this browser.
       </p>
       <h2>05 &nbsp; Connect the fleet dashboard</h2>
       <p>
         Rebuild the workspace after updating the controller. Install
         <code>ros-lyrical-rosbridge-suite</code> and the Gazebo integration if needed.
-        Run each command in a separate terminal with the workspace sourced.
+        Source the workspace and launch the fleet and bridge together.
       </p>
-      <pre>ros2 launch linekart gazebo.launch.py</pre>
-      <pre>ros2 launch linekart line_follower.launch.py</pre>
-      <pre>ros2 launch rosbridge_server rosbridge_websocket_launch.xml address:=127.0.0.1</pre>
+      <pre>ros2 launch linekart bringup.launch.py</pre>
       <p>
-        Go to the <a href="#dashboard">dashboard</a> and connect to
-        <code>ws://127.0.0.1:9090</code> on this computer. For wireless access,
-        use a secured network and the bridge host’s private address. Use
-        <code>wss://</code> with an HTTPS site. Keep the bridge off the public internet.
+        Open the <a href="#dashboard">dashboard</a> on the same trusted network.
+        It connects automatically to <code>ws://rusky.local:9090</code> or
+        the last saved bridge and retries a lost connection. Disconnect or
+        choose Local demo to stop retries. Reconnecting leaves manual control off.
+        Allow local network access if prompted. If the name doesn’t resolve,
+        try the ROS host’s LAN IP. If HTTPS blocks the connection, use the
+        local dashboard or a TLS-enabled <code>wss://</code> bridge.
+        Keep the bridge off the public internet.
       </p>
       <p>
+        The map loads the world passed to Gazebo when the fleet starts.
+        If available, the sensor map overlays the world.
+        If your bridge has no world publisher, choose the matching world
+        above the map or open a local SDF file. This changes only the display.
+        Route planning needs a matching lane graph.
+      </p>
+      <p>
+        Drag to pan, scroll or pinch to zoom, and select a robot to follow it.
+        Fit map shows the entire factory. Expanding the map releases manual
+        control. Use the layers menu to show trails and other robots’ routes.
+      </p>
+      <p>
+        For autonomous travel, select a robot, tap the factory map or choose a
+        station, then check the route and press Send. Map points snap to the
+        factory lanes. Use Cancel route to stop the task. An active goal can
+        continue after you disconnect, and automatic dispatch can start another
+        task on arrival. With manual control off, Return home sends the
+        selected robot to its configured charging dock and pauses automatic
+        dispatch until the next task.
+      </p>
+      <p>
+        Set linear and angular speeds with the sliders, number fields or ±
+        buttons. Both controls accept 0 to 5, in m/s and rad/s respectively.
         Select a robot and enable manual control to cancel its route. Hold a
         direction to drive and release to request zero velocity. Stop cancels
         manual control. Use an independent stop mechanism for physical robots.
+      </p>
+      <p>
+        Failsafes simulates events on the selected robot. Emergency stop,
+        collision and battery depletion cancel its route and manual session.
+        Clear faults releases these simulated stops. To move again, issue
+        a new goal or enable manual control.
       </p>
     </article>
     <article id="about" hidden>
@@ -353,7 +454,7 @@ ros2 launch urdf_tutorial display.launch.py model:="$HOME/linekart_ws/src/lineka
         <h2><i data-lucide="box"></i>My project</h2>
         <p>
           I’m building a ROS 2 workspace for a line-following robot. LineCart
-          has two independently driven wheels and a rear ball caster. This
+          has two independently driven wheels and a front ball caster. This
           explorer brings the robot description and a physics demo together so
           you can take the assembly apart and see how it moves.
         </p>
@@ -373,7 +474,7 @@ ros2 launch urdf_tutorial display.launch.py model:="$HOME/linekart_ws/src/lineka
       <h2>linekart_ws</h2>
       <p>
         LineCart is a ROS 2 Lyrical project for a compact line-following robot.
-        Different speeds at the left and right wheels turn the chassis. A rear
+        Different speeds at the left and right wheels turn the chassis. A front
         caster supports the other end.
       </p>
       <h3>linekart</h3>

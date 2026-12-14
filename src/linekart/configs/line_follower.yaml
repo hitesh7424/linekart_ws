@@ -1,12 +1,12 @@
 line_follower:
   ros__parameters:
     use_sim_time: true
-    kp: 1.2
+    kp: 1.5
     ki: 0.0
-    kd: 0.25
+    kd: 0.35
     max_linear_vel: 1.0
     min_linear_vel: 0.5
-    max_angular_vel: 1.5
+    max_angular_vel: 2.2
     speed_turn_gain: 0.75
     search_angular_vel: 0.5
     lost_timeout_sec: 3.0
@@ -17,8 +17,14 @@ line_follower:
     publish_debug_image: true
     path_min_dist: 0.02
     max_path_poses: 5000
-    goal_tolerance: 0.30
-    waypoint_radius: 0.35
-    battery_runtime_sec: 120.0
-    low_battery_threshold: 20.0
-    charge_rate_per_sec: 10.0
+    goal_tolerance: 0.12
+    waypoint_radius: 0.18
+    battery_runtime_sec: 30.0
+    low_battery_threshold: 15.0
+    return_reserve_sec: 15.0
+    return_safety_factor: 1.8
+    charge_rate_per_sec: 15.0
+    auto_dispatch: true
+    task_dwell_sec: 2.0
+    stop_distance: 0.35
+    slow_distance: 0.65

@@ -16,6 +16,7 @@ def milliseconds():
 # Allow several missed 10 Hz updates. The browser echoes the controller's
 # tick so delayed frames can't extend the lease by their time in transit.
 TIMEOUT_MS = 450
+MAX_MANUAL = 5.0
 
 
 class Pendant:
@@ -39,7 +40,8 @@ class Pendant:
         self.node.is_moving = False
 
     def expire(self, now):
-        if self.owner and (now >= self.deadline or now - self.odom_at >= TIMEOUT_MS):
+        if self.owner and (now >= self.deadline or now - self.odom_at >= TIMEOUT_MS
+                           or self.node.battery_pct <= 0.0 or self.node.sim_stop_fault):
             self.revoke()
             self.node.stop_robot()
 
@@ -48,6 +50,9 @@ class Pendant:
         self.expire(now)
         self.state.publish(String(data=json.dumps({
             'tick': now, 'owner': self.owner, 'goal': self.node.active_goal_name,
+            'home_station': self.node.get_parameter('home_station').value,
+            'stop_fault': self.node.sim_stop_fault or ('battery_dead' if self.node.battery_pct <= 0.0 else ''),
+            'line_lost': self.node.sim_line_lost,
         })))
 
     def command(self, message):
@@ -72,6 +77,8 @@ class Pendant:
                 or not isinstance(owner, str) or not 1 <= len(owner) <= 64):
             return
 
+        if self.node.sim_stop_fault or self.node.battery_pct <= 0.0:
+            return
         if action == 'arm' and not self.owner and tick > self.revoked:
             self.node._set_named_goal('stop')
             self.hold = True
@@ -79,16 +86,16 @@ class Pendant:
             self.deadline = tick + TIMEOUT_MS
         elif action == 'drive' and owner == self.owner and tick + TIMEOUT_MS >= self.deadline:
             linear, angular = data.get('linear'), data.get('angular')
-            if not all(type(v) in (int, float) and abs(v) <= limit
-                       for v, limit in ((linear, 0.35), (angular, 1.5))):
+            if not all(type(v) in (int, float) and abs(v) <= MAX_MANUAL
+                       for v in (linear, angular)):
                 self.revoke()
                 self.node.stop_robot()
                 return
             self.deadline = tick + TIMEOUT_MS
             twist = Twist()
             for vector, axis, value, parameter in (
-                (twist.linear, 'x', linear, 'max_linear_vel'),
-                (twist.angular, 'z', angular, 'max_angular_vel'),
+                (twist.linear, 'x', linear, 'manual_max_linear_vel'),
+                (twist.angular, 'z', angular, 'manual_max_angular_vel'),
             ):
                 limit = max(0., float(self.node.get_parameter(parameter).value))
                 setattr(vector, axis, math.copysign(min(abs(value), limit), value))

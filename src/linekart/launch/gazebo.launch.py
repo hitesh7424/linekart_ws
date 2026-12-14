@@ -1,7 +1,7 @@
 import os
 from ament_index_python.packages import get_package_share_directory
 from launch import LaunchDescription
-from launch.actions import DeclareLaunchArgument, IncludeLaunchDescription
+from launch.actions import DeclareLaunchArgument, IncludeLaunchDescription, OpaqueFunction, SetEnvironmentVariable
 from launch.conditions import IfCondition
 from launch.launch_description_sources import PythonLaunchDescriptionSource
 from launch.substitutions import Command, FindExecutable, LaunchConfiguration, PythonExpression
@@ -18,11 +18,54 @@ FLEET_ROBOTS = [
 ]
 
 
+def _spawn_fleet(context):
+    pkg_linekart = get_package_share_directory('linekart')
+    model_path = os.path.join(pkg_linekart, 'urdf', 'linekart.urdf.xacro')
+    num_bots = max(1, min(len(FLEET_ROBOTS), int(LaunchConfiguration('num_bots').perform(context))))
+
+    nodes = []
+    for ns, x, y, yaw in FLEET_ROBOTS[:num_bots]:
+        robot_desc = ParameterValue(
+            Command([FindExecutable(name='xacro'), ' ', model_path, f' use_gazebo:=true robot_ns:={ns}']),
+            value_type=str,
+        )
+        nodes.append(
+            Node(
+                package='robot_state_publisher',
+                executable='robot_state_publisher',
+                name='robot_state_publisher',
+                namespace=ns,
+                output='screen',
+                remappings=[(f'/{ns}/tf', '/tf'), (f'/{ns}/tf_static', '/tf_static')],
+                parameters=[{
+                    'robot_description': robot_desc,
+                    'frame_prefix': f'{ns}/',
+                    'use_sim_time': True,
+                }],
+            )
+        )
+        nodes.append(
+            Node(
+                package='ros_gz_sim',
+                executable='create',
+                output='screen',
+                parameters=[{
+                    'topic': f'/{ns}/robot_description',
+                    'name': ns,
+                    'x': x,
+                    'y': y,
+                    'z': 0.05,
+                    'Y': yaw,
+                }],
+            )
+        )
+    return nodes
+
+
 def generate_launch_description():
     pkg_linekart = get_package_share_directory('linekart')
     pkg_ros_gz_sim = get_package_share_directory('ros_gz_sim')
 
-    model_path = os.path.join(pkg_linekart, 'urdf', 'linekart.urdf.xacro')
     default_world_path = os.path.join(pkg_linekart, 'worlds', 'factory_dual_lane.sdf')
     bridge_config_path = os.path.join(pkg_linekart, 'configs', 'gz_bridge.yaml')
     rviz_config_path = os.path.join(pkg_linekart, 'configs', 'linekart.rviz')
@@ -43,80 +86,15 @@ def generate_launch_description():
         }.items(),
     )
 
-    robot_nodes = []
-    image_topics = []
-    for ns, x, y, yaw in FLEET_ROBOTS:
-        robot_desc = ParameterValue(
-            Command([FindExecutable(name='xacro'), ' ', model_path, f' use_gazebo:=true robot_ns:={ns}']),
-            value_type=str,
-        )
-        robot_nodes.append(
-            Node(
-                package='tf2_ros',
-                executable='static_transform_publisher',
-                name=f'{ns}_odom_tf',
-                output='screen',
-                arguments=[
-                    '--x', str(x),
-                    '--y', str(y),
-                    '--z', '0.0',
-                    '--yaw', str(yaw),
-                    '--pitch', '0.0',
-                    '--roll', '0.0',
-                    '--frame-id', 'map',
-                    '--child-frame-id', f'{ns}/odom',
-                ],
-                parameters=[{'use_sim_time': True}],
-            )
-        )
-        robot_nodes.append(
-            Node(
-                package='robot_state_publisher',
-                executable='robot_state_publisher',
-                name='robot_state_publisher',
-                namespace=ns,
-                output='screen',
-                remappings=[(f'/{ns}/tf', '/tf'), (f'/{ns}/tf_static', '/tf_static')],
-                parameters=[{
-                    'robot_description': robot_desc,
-                    'frame_prefix': f'{ns}/',
-                    'use_sim_time': True,
-                }],
-            )
-        )
-        robot_nodes.append(
-            Node(
-                package='ros_gz_sim',
-                executable='create',
-                output='screen',
-                parameters=[{
-                    'topic': f'/{ns}/robot_description',
-                    'name': ns,
-                    'x': x,
-                    'y': y,
-                    'z': 0.05,
-                    'Y': yaw,
-                }],
-            )
-        )
-        image_topics.append(f'/{ns}/camera/image_raw')
-
     gz_bridge = Node(
         package='ros_gz_bridge',
         executable='parameter_bridge',
         output='screen',
+        arguments=['/world/factory_dual_lane/set_pose@ros_gz_interfaces/srv/SetEntityPose'],
         parameters=[{
             'config_file': bridge_config_path,
             'use_sim_time': True,
         }],
-    )
-
-    gz_image_bridge = Node(
-        package='ros_gz_image',
-        executable='image_bridge',
-        output='screen',
-        arguments=image_topics,
-        parameters=[{'use_sim_time': True}],
     )
 
     rviz = Node(
@@ -130,6 +108,11 @@ def generate_launch_description():
     )
 
     return LaunchDescription([
+        DeclareLaunchArgument(
+            'num_bots',
+            default_value='1',
+            description='Number of robots to spawn (1-4)',
+        ),
         DeclareLaunchArgument(
             'use_rviz',
             default_value='false',
@@ -145,9 +128,19 @@ def generate_launch_description():
             default_value=default_world_path,
             description='Absolute path to the Gazebo world SDF file',
         ),
+        # NVIDIA PRIME render offload (equivalent to prime-run) + XCB for Wayland stability
+        SetEnvironmentVariable('__NV_PRIME_RENDER_OFFLOAD', '1'),
+        SetEnvironmentVariable('__GLX_VENDOR_LIBRARY_NAME', 'nvidia'),
+        SetEnvironmentVariable('__VK_LAYER_NV_optimus', 'NVIDIA_only'),
+        SetEnvironmentVariable('QT_QPA_PLATFORM', 'xcb'),
         gz_sim,
-        *robot_nodes,
+        Node(
+            package='linekart',
+            executable='dashboard_world',
+            parameters=[{'world_file': ParameterValue(world, value_type=str)}],
+            output='screen',
+        ),
+        OpaqueFunction(function=_spawn_fleet),
         gz_bridge,
-        gz_image_bridge,
         rviz,
     ])

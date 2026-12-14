@@ -1,11 +1,12 @@
 <?xml version="1.0"?>
 <robot xmlns:xacro="http://www.ros.org/wiki/xacro">
 
-  <!-- Front-mounted camera dimensions (m) and mass (kg) -->
-  <xacro:property name="camera_mass" value="0.05"/>
+  <!-- Waveshare 32695 AR0144 Stereo Depth Camera reference (52 mm baseline) -->
+  <xacro:property name="camera_mass" value="0.06"/>
   <xacro:property name="camera_length" value="0.025"/>
-  <xacro:property name="camera_width" value="0.06"/>
+  <xacro:property name="camera_width" value="0.080"/>
   <xacro:property name="camera_height" value="0.025"/>
+  <xacro:property name="stereo_baseline" value="0.052"/>
 
   <link name="camera_link">
     <visual>
@@ -33,20 +34,35 @@
     </inertial>
   </link>
 
-  <!-- Mounted on top-front of base_link (X forward, Z up), tilted ~12.6 deg down (~75% ground in view) -->
+  <!-- Mounted on top-front of base_link, tilted ~12.6 deg down -->
   <joint name="camera_joint" type="fixed">
     <parent link="base_link"/>
     <child link="camera_link"/>
     <origin xyz="${base_length / 2 - camera_length / 2} 0 ${base_height / 2 + camera_height / 2}" rpy="0 0.22 0"/>
   </joint>
 
-  <!-- ROS optical frame convention: Z forward, X right, Y down -->
+  <!-- Center RGB-D optical frame (Z forward, X right, Y down) -->
   <link name="camera_optical_frame"/>
 
   <joint name="camera_optical_joint" type="fixed">
     <parent link="camera_link"/>
     <child link="camera_optical_frame"/>
     <origin xyz="0 0 0" rpy="${-pi / 2} 0 ${-pi / 2}"/>
+  </joint>
+
+  <!-- Left & Right stereo optical frames (52 mm baseline) -->
+  <link name="camera_left_optical_frame"/>
+  <joint name="camera_left_optical_joint" type="fixed">
+    <parent link="camera_link"/>
+    <child link="camera_left_optical_frame"/>
+    <origin xyz="0 ${stereo_baseline / 2} 0" rpy="${-pi / 2} 0 ${-pi / 2}"/>
+  </joint>
+
+  <link name="camera_right_optical_frame"/>
+  <joint name="camera_right_optical_joint" type="fixed">
+    <parent link="camera_link"/>
+    <child link="camera_right_optical_frame"/>
+    <origin xyz="0 ${-stereo_baseline / 2} 0" rpy="${-pi / 2} 0 ${-pi / 2}"/>
   </joint>
 
 </robot>

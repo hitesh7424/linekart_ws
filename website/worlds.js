@@ -26,11 +26,18 @@ function transform(node, parent) {
   return parent.clone().multiply(matrix.setPosition(x, y, z))
 }
 
-function readShape(node, parent) {
-  const shape = node.querySelector('geometry')?.firstElementChild
+function readShape(node, parent, dashboard = false) {
+  const shape = node.querySelector(':scope > geometry')?.firstElementChild
   const type = shape?.tagName
-  if (type !== 'plane' && type !== 'box') throw Error('Expected a plane or box')
-  const size = numbers(shape.querySelector('size').textContent, type === 'plane' ? 2 : 3)
+  let size
+  if (dashboard && (type === 'cylinder' || type === 'sphere')) {
+    const diameter = numbers(shape.querySelector('radius').textContent, 1)[0] * 2
+    const height = type === 'sphere' ? diameter : numbers(shape.querySelector('length').textContent, 1)[0]
+    size = [diameter, diameter, height]
+  } else {
+    if (type !== 'plane' && type !== 'box') throw Error('Unsupported SDF geometry')
+    size = numbers(shape.querySelector('size').textContent, type === 'plane' ? 2 : 3)
+  }
   if (size.some((n) => n <= 0)) throw Error('Invalid SDF size')
   const matrix = transform(node, parent)
   const position = new T.Vector3().setFromMatrixPosition(matrix)
@@ -41,6 +48,34 @@ function readShape(node, parent) {
     rotation.multiply(new T.Quaternion().setFromUnitVectors(new T.Vector3(0, 0, 1), up))
   }
   return { type, size, position, rotation }
+}
+
+// Reuse the simulation's pose composition without allocating any WebGL resources.
+export function mapShapes(xml) {
+  const doc = new DOMParser().parseFromString(xml, 'application/xml')
+  const world = doc.querySelector('sdf > world')
+  if (!world || doc.querySelector('parsererror, include') || doc.doctype) {
+    throw Error('Expected a self-contained SDF world')
+  }
+  const shapes = []
+  function visit(parent, base) {
+    for (const model of parent.querySelectorAll(':scope > model')) {
+      const modelFrame = transform(model, base)
+      visit(model, modelFrame)
+      for (const link of model.querySelectorAll(':scope > link')) {
+        const frame = transform(link, modelFrame)
+        const visuals = link.querySelectorAll(':scope > visual')
+        for (const node of visuals.length ? visuals : link.querySelectorAll(':scope > collision')) {
+          const shape = readShape(node, frame, true)
+          if (shape.type !== 'plane') shapes.push({
+            ...shape, model: model.getAttribute('name') || '', name: node.getAttribute('name') || '',
+          })
+        }
+      }
+    }
+  }
+  visit(world, new T.Matrix4())
+  return shapes
 }
 
 function collisionXML(node, shape) {

@@ -7,6 +7,9 @@ import { load } from "js-yaml";
 const controllerConfig = fileURLToPath(
   new URL("../src/linekart/configs/line_follower.yaml", import.meta.url),
 );
+const factory = fileURLToPath(
+  new URL("../src/linekart/linekart/control/factory.py", import.meta.url),
+);
 const model = fileURLToPath(
   new URL("../src/linekart/urdf/linekart.urdf.xacro", import.meta.url),
 );
@@ -29,8 +32,14 @@ export function descriptionPlugin(file = model, config = controllerConfig) {
     name: "linecart-description",
     resolveId(name) {
       if (name === "virtual:linecart") return id;
+      if (name === "virtual:factory") return "\0virtual:factory";
     },
     load(name) {
+      if (name === "\0virtual:factory") {
+        this.addWatchFile(factory);
+        const graph = execFileSync("python3", [factory], { encoding: "utf8", timeout: 10000 });
+        return `export default ${graph}`;
+      }
       if (name !== id) return;
       this.addWatchFile(file);
       this.addWatchFile(config);
@@ -38,9 +47,11 @@ export function descriptionPlugin(file = model, config = controllerConfig) {
       const source = readFileSync(file, "utf8");
       let urdf = source;
       try {
-        urdf = expand();
+        // The browser simulation needs the front camera even when Gazebo omits it.
+        const camera = source.includes('name="enable_depth_camera"') ? ["enable_depth_camera:=true"] : [];
+        urdf = expand(...camera);
         if (source.includes(":include")) {
-          for (const dep of expand("--deps")
+          for (const dep of expand("--deps", ...camera)
             .trim()
             .split(/\s+/)
             .filter(Boolean)) {

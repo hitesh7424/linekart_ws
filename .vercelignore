@@ -10,6 +10,11 @@
 !/src/linekart/configs/
 /src/linekart/configs/*
 !/src/linekart/configs/line_follower.yaml
+!/src/linekart/linekart/
+/src/linekart/linekart/*
+!/src/linekart/linekart/control/
+/src/linekart/linekart/control/*
+!/src/linekart/linekart/control/factory.py
 !/website/
 /website/node_modules/
 /website/dist/

@@ -2,7 +2,7 @@ import {
   createIcons,
   createElement,
   Sun,
-  Radio, Plug, CircleStop, Map, Minus, Plus, Scan, Gamepad2, MoveUp, RotateCw, MoveDown, Keyboard,
+  Radio, Plug, CircleStop, House, ShieldAlert, Map, Minus, Plus, Scan, LocateFixed, Navigation2, Gamepad2, MoveUp, RotateCw, MoveDown, Keyboard,
   Moon,
   ArrowUpRight,
   Layers,
@@ -44,7 +44,7 @@ for (const [index, part] of parts.entries()) {
 createIcons({
   icons: {
     Sun,
-    Radio, Plug, CircleStop, Map, Minus, Plus, Scan, Gamepad2, MoveUp, RotateCw, MoveDown, Keyboard,
+    Radio, Plug, CircleStop, House, ShieldAlert, Map, Minus, Plus, Scan, LocateFixed, Navigation2, Gamepad2, MoveUp, RotateCw, MoveDown, Keyboard,
     ArrowUpRight,
     Layers,
     ChevronLeft,
@@ -52,6 +52,7 @@ createIcons({
     Rotate3d,
     RotateCcw,
     Maximize,
+    Minimize,
     Mouse,
     MousePointer2,
     Box,
@@ -188,6 +189,8 @@ document.addEventListener('keydown', (e) => {
 })
 
 let physics, loading, dashboard
+let previewWorld
+$('#world').addEventListener('change', e => { previewWorld = e.target.value })
 async function navigate() {
   const route = ['documentation', 'about', 'simulation', 'dashboard'].includes(location.hash.slice(1))
     ? location.hash.slice(1)
@@ -198,6 +201,10 @@ async function navigate() {
   $('#dashboard').hidden = !fleet
   $('.system span').hidden = fleet
   if (fleet) dashboard ??= createDashboard()
+  if (fleet && previewWorld) {
+    dashboard.previewWorld(previewWorld)
+    previewWorld = null
+  }
   dashboard?.setVisible(fleet)
   document.body.classList.toggle('sim', sim)
   document.body.classList.toggle('reading', reading || fleet)

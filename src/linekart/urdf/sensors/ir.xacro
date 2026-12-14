@@ -1,7 +1,7 @@
 <?xml version="1.0"?>
 <robot xmlns:xacro="http://www.ros.org/wiki/xacro">
 
-  <!-- Bottom-mounted IR reflectance line-sensor bar under front edge of base_link -->
+  <!-- Bottom-mounted IR reflectance line-sensor bar ahead of front caster (+0.17 m) -->
   <link name="ir_link">
     <visual>
       <origin xyz="0 0 0" rpy="0 0 0"/>
@@ -12,11 +12,11 @@
     </visual>
   </link>
 
-  <!-- Tilted straight down (+X points along -Z) -->
+  <!-- Mounted ahead of base_link and caster (+0.12) so nothing blocks its downward view -->
   <joint name="ir_joint" type="fixed">
     <parent link="base_link"/>
     <child link="ir_link"/>
-    <origin xyz="${base_length / 2 - 0.02} 0 ${-base_height / 2 + 0.002}" rpy="0 ${pi / 2} 0"/>
+    <origin xyz="${base_length / 2 + 0.02} 0 0.0" rpy="0 ${pi / 2} 0"/>
   </joint>
 
 </robot>

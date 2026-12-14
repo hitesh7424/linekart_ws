@@ -1,3 +1,7 @@
+import { createCamera, project } from './map-camera.js'
+import { plannedPath } from './navigation.js'
+import { drawWorld } from './world-layout.js'
+import { drawOccupancy } from './occupancy.js'
 import floor from './floor.svg?raw'
 import { robots } from './fleet.js'
 
@@ -26,11 +30,17 @@ const cart = `<svg class="cart" viewBox="0 0 104 80" aria-hidden="true">
   </g>
 </svg>`
 
-export function createMap(select) {
+export function createMap(select, pick) {
   const map = document.querySelector('#floor')
   map.innerHTML = floor
   const svg = map.firstElementChild
   const markers = svg.querySelector('#markers')
+  const route = svg.querySelector('#goal-route')
+  const pin = svg.querySelector('#goal-pin')
+  const trails = svg.querySelector('#trails')
+  const otherRoutes = svg.querySelector('#other-routes')
+  const occupancy = svg.querySelector('#occupancy')
+  let selected, goal, middle, routable
   for (const robot of robots) {
     const label = robot.id.toUpperCase()
     const button = document.createElement('button')
@@ -51,7 +61,12 @@ export function createMap(select) {
       <path d="M10 0L-6 -7L-3 0L-6 7Z" fill="currentColor"/>
       <g class="map-label"><rect x="-23" y="-44" width="46" height="21" rx="5" fill="#0e1219" stroke="currentColor"/>
       <text y="-29" fill="currentColor" text-anchor="middle" font-family="Plex,monospace" font-size="14">${label}</text></g>`
-    marker.onclick = button.onclick
+    const trail = document.createElementNS(svg.namespaceURI, 'polyline')
+    trail.setAttribute('stroke', robot.color)
+    trails.append(trail)
+    const plan = trail.cloneNode()
+    otherRoutes.append(plan)
+    marker.onclick = e => { if (!e.detail) select(robot) }
     marker.onkeydown = e => {
       if (e.key === 'Enter' || e.key === ' ') {
         e.preventDefault()
@@ -59,25 +74,73 @@ export function createMap(select) {
       }
     }
     markers.append(marker)
-    Object.assign(robot, { button, marker })
+    Object.assign(robot, { button, marker, trail, plan })
   }
 
-  let zoom = 1
-  document.querySelector('#zoom-in').onclick = () => zoom = Math.min(4, zoom * 1.5)
-  document.querySelector('#zoom-out').onclick = () => zoom = Math.max(1, zoom / 1.5)
-  document.querySelector('#zoom-reset').onclick = () => zoom = 1
-  return (selected) => {
-    const p = selected.pose
-    const cx = p && zoom > 1 ? 340 + p.x * 40 : 360
-    const cy = p && zoom > 1 ? 160 - p.y * 40 : 229
-    svg.setAttribute('viewBox', [cx - 360 / zoom, cy - 229 / zoom, 720 / zoom, 458 / zoom].join(' '))
+  function renderMarkers(scale) {
+    // Keep the exact pose at the centre of the symbol at every magnification.
+    const size = Math.min(1.35, Math.max(0.85, scale)) / scale
+    if (goal) pin.setAttribute('transform', `translate(${project(goal)}) scale(${size})`)
     for (const { marker, pose, id } of robots) {
       marker.style.display = pose ? '' : 'none'
       if (!pose) continue
+      const [x, y] = project([pose.x, pose.y])
       marker.setAttribute('aria-pressed', id === selected.id)
-      marker.setAttribute('transform', `translate(${340 + pose.x * 40} ${160 - pose.y * 40}) scale(${1 / Math.sqrt(zoom)})`)
+      marker.setAttribute('transform', `translate(${x} ${y}) scale(${size})`)
       marker.querySelector('path').setAttribute('transform', `rotate(${-pose.yaw * 180 / Math.PI})`)
-      marker.querySelector('.map-label').setAttribute('transform', pose.y < -2.2 ? 'translate(0 67)' : '')
+      marker.querySelector('.map-label').setAttribute('transform', y > middle ? 'translate(0 67)' : '')
     }
+  }
+
+  const camera = createCamera(svg, pick, marker => select(robots.find(r => r.marker === marker)), renderMarkers)
+  return {
+    setGrid(msg, fit) {
+      const view = drawOccupancy(occupancy, msg)
+      if (!view) return false
+      if (fit) {
+        middle = view.top + view.height / 2
+        camera.setBounds(view)
+      }
+      return true
+    },
+    setWorld(xml) {
+      occupancy.removeAttribute('href')
+      const layout = drawWorld(svg, xml)
+      middle = layout.view.top + layout.view.height / 2
+      routable = layout.routable
+      for (const r of robots) r.trail.points.clear()
+      camera.setBounds(layout.view)
+      return routable
+    },
+    render(robot, navigation) {
+      selected = robot
+      svg.style.setProperty('--bot', selected.color)
+      route.setAttribute('points', navigation.path.map(project).join(' '))
+      route.setAttribute('stroke-dasharray', navigation.preview ? '7 6' : 'none')
+      goal = navigation.pin
+      pin.style.display = goal ? '' : 'none'
+      for (const r of robots) {
+        const path = !routable || r === selected || !r.pose ? [] : plannedPath(r)
+        r.plan.setAttribute('points', path.map(project).join(' '))
+        const points = r.trail.points
+        if (!r.pose) {
+          points.clear()
+          continue
+        }
+        const [x, y] = project([r.pose.x, r.pose.y])
+        if (points.length) {
+          const last = points.getItem(points.length - 1)
+          const distance = Math.hypot(x - last.x, y - last.y)
+          if (distance < 1) continue
+          // A jump of more than a metre between samples starts a new trail.
+          if (distance > 40) points.clear()
+        }
+        const point = svg.createSVGPoint()
+        Object.assign(point, { x, y })
+        points.appendItem(point)
+        if (points.length > 120) points.removeItem(0)
+      }
+      camera.update(robot)
+    },
   }
 }

@@ -5,28 +5,28 @@ export { source }
 const descriptions = {
   base_link: [
     'Chassis',
-    'The main structural frame supports the drive wheels and rear caster assembly.',
+    'The main structural frame supports the drive wheels and front caster assembly.',
     [0, 0, 68],
   ],
   right_wheel: [
     'Right wheel',
     'Drives the right side of the robot. Turning it faster than the left wheel steers LineCart left.',
-    [83, -84, 33],
+    [40, -115, 10],
   ],
   left_wheel: [
     'Left wheel',
     'Drives the left side of the robot. Turning it faster than the right wheel steers LineCart right.',
-    [83, 84, 33],
+    [110, 132, 73],
   ],
   caster_shaft: [
     'Caster shaft',
-    'A fixed support that connects the rear of the chassis to the caster ball.',
-    [-60, 0, -8],
+    'A fixed support that connects the front of the chassis to the caster ball.',
+    [30, 0, -8],
   ],
   caster_ball: [
     'Caster ball',
-    'Supports the rear of the robot as it turns. The Xacro represents the ball with a fixed joint.',
-    [-60, 0, -69],
+    'Supports the front of the robot as it turns. The Xacro represents the ball with a fixed joint.',
+    [30, 0, -69],
   ],
 }
 
@@ -125,7 +125,7 @@ function locate(part) {
 frames.forEach(locate)
 
 export function cameraSettings() {
-  const sensor = robot.querySelector('gazebo > sensor[type="camera"]')
+  const sensor = robot.querySelector('gazebo[reference="camera_link"] > sensor')
   const frame = frames.get(sensor.parentElement.getAttribute('reference'))
   const read = (selector) => Number(sensor.querySelector(selector).textContent)
   return {

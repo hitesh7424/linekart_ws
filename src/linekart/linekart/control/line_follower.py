@@ -1,4 +1,4 @@
-import heapq
+import json
 import math
 import cv2
 import numpy as np
@@ -8,154 +8,34 @@ from rclpy.qos import QoSProfile, ReliabilityPolicy, HistoryPolicy
 from geometry_msgs.msg import PointStamped, PoseStamped, Twist
 from nav_msgs.msg import Odometry, Path
 from rcl_interfaces.msg import SetParametersResult
-from sensor_msgs.msg import BatteryState, CompressedImage, Image
-from std_msgs.msg import Header, String
+from ros_gz_interfaces.srv import SetEntityPose
+from sensor_msgs.msg import BatteryState, CompressedImage, Image, LaserScan
+from std_msgs.msg import Empty, Float64, Header, String
 from std_srvs.srv import Trigger
 from visualization_msgs.msg import Marker, MarkerArray
 
+from linekart.control.factory import (
+    FACTORY_STATIONS, GRAPH_NODES, dijkstra_shortest_path, path_length_meters,
+)
 from linekart.control.pendant import Pendant
 
 
-# Graph nodes (x, y) on the dual-lane factory floor
-GRAPH_NODES: dict[str, tuple[float, float]] = {
-    # Outer clockwise loop
-    'o_nw': (-5.4, 0.0),
-    'o_t_m4': (-4.0, 0.0),
-    'o_t_m2': (-2.0, 0.0),
-    'o_t_0': (0.0, 0.0),
-    'o_t_2': (2.0, 0.0),
-    'o_t_4': (4.0, 0.0),
-    'o_ne': (6.6, 0.0),
-    'o_e': (6.6, -2.2),
-    'o_se': (6.6, -4.4),
-    'o_b_4': (4.0, -4.4),
-    'o_b_2': (2.0, -4.4),
-    'o_b_0': (0.0, -4.4),
-    'o_b_m2': (-2.0, -4.4),
-    'o_b_m4': (-4.0, -4.4),
-    'o_sw': (-5.4, -4.4),
-    'o_w': (-5.4, -2.2),
-    # Inner counter-clockwise loop
-    'i_nw': (-4.8, -0.6),
-    'i_t_m4': (-4.0, -0.6),
-    'i_t_m2': (-2.0, -0.6),
-    'i_chg1': (-1.0, -0.6),
-    'i_t_0': (0.0, -0.6),
-    'i_chg2': (1.0, -0.6),
-    'i_t_2': (2.0, -0.6),
-    'i_t_4': (4.0, -0.6),
-    'i_ne': (6.0, -0.6),
-    'i_e': (6.0, -2.2),
-    'i_se': (6.0, -3.8),
-    'i_b_4': (4.0, -3.8),
-    'i_b_2': (2.0, -3.8),
-    'i_chg4': (1.0, -3.8),
-    'i_b_0': (0.0, -3.8),
-    'i_chg3': (-1.0, -3.8),
-    'i_b_m2': (-2.0, -3.8),
-    'i_b_m4': (-4.0, -3.8),
-    'i_sw': (-4.8, -3.8),
-    'i_w': (-4.8, -2.2),
-    # Center cross-aisle + 4 off-lane charging bays
-    'c_mid': (0.0, -2.2),
-    'chg_bay_1': (-1.0, -1.25),
-    'chg_bay_2': (1.0, -1.25),
-    'chg_bay_3': (-1.0, -3.15),
-    'chg_bay_4': (1.0, -3.15),
+MATERIAL_JOBS: list[tuple[str, str]] = [
+    ('raw_material', 'assembly'),
+    ('assembly', 'quality_check'),
+    ('quality_check', 'packaging'),
+    ('packaging', 'finished_goods'),
+    ('finished_goods', 'loading_dock'),
+]
+
+STATION_PAD_XY: dict[str, tuple[float, float]] = {
+    'raw_material': (-4.0, 0.55),
+    'assembly': (0.0, 0.55),
+    'quality_check': (4.0, 0.55),
+    'packaging': (7.15, -2.2),
+    'finished_goods': (2.0, -4.95),
+    'loading_dock': (-5.95, -2.2),
 }
-
-# Directed adjacency list: outer = clockwise, inner = counter-clockwise, crossovers = bidirectional
-def _build_edges() -> dict[str, list[tuple[str, float]]]:
-    adj: dict[str, list[tuple[str, float]]] = {k: [] for k in GRAPH_NODES}
-
-    def add_edge(u: str, v: str, bidir: bool = False) -> None:
-        x1, y1 = GRAPH_NODES[u]
-        x2, y2 = GRAPH_NODES[v]
-        dist = math.hypot(x2 - x1, y2 - y1)
-        adj[u].append((v, dist))
-        if bidir:
-            adj[v].append((u, dist))
-
-    outer_cw = [
-        'o_nw', 'o_t_m4', 'o_t_m2', 'o_t_0', 'o_t_2', 'o_t_4', 'o_ne',
-        'o_e', 'o_se', 'o_b_4', 'o_b_2', 'o_b_0', 'o_b_m2', 'o_b_m4',
-        'o_sw', 'o_w', 'o_nw',
-    ]
-    for a, b in zip(outer_cw, outer_cw[1:]):
-        add_edge(a, b, bidir=False)
-
-    inner_ccw = [
-        'i_nw', 'i_w', 'i_sw', 'i_b_m4', 'i_b_m2', 'i_chg3', 'i_b_0', 'i_chg4',
-        'i_b_2', 'i_b_4', 'i_se', 'i_e', 'i_ne', 'i_t_4', 'i_t_2', 'i_chg2',
-        'i_t_0', 'i_chg1', 'i_t_m2', 'i_t_m4', 'i_nw',
-    ]
-    for a, b in zip(inner_ccw, inner_ccw[1:]):
-        add_edge(a, b, bidir=False)
-
-    # 12 lane-switch crossovers + center aisle
-    for u, v in [
-        ('o_t_m4', 'i_t_m4'), ('o_t_m2', 'i_t_m2'), ('o_t_0', 'i_t_0'),
-        ('o_t_2', 'i_t_2'), ('o_t_4', 'i_t_4'),
-        ('o_b_m4', 'i_b_m4'), ('o_b_m2', 'i_b_m2'), ('o_b_0', 'i_b_0'),
-        ('o_b_2', 'i_b_2'), ('o_b_4', 'i_b_4'),
-        ('o_w', 'i_w'), ('o_e', 'i_e'),
-        ('i_t_0', 'c_mid'), ('c_mid', 'i_b_0'),
-        ('i_chg1', 'chg_bay_1'), ('i_chg2', 'chg_bay_2'),
-        ('i_chg3', 'chg_bay_3'), ('i_chg4', 'chg_bay_4'),
-    ]:
-        add_edge(u, v, bidir=True)
-
-    return adj
-
-
-GRAPH_EDGES = _build_edges()
-
-FACTORY_STATIONS: dict[str, str] = {
-    'raw_material': 'o_t_m4',
-    'assembly': 'o_t_0',
-    'quality_check': 'o_t_4',
-    'packaging': 'o_e',
-    'finished_goods': 'o_b_2',
-    'charging_1': 'chg_bay_1',
-    'charging_2': 'chg_bay_2',
-    'charging_3': 'chg_bay_3',
-    'charging_4': 'chg_bay_4',
-    'charging': 'c_mid',
-    'maintenance': 'i_b_m2',
-    'loading_dock': 'o_w',
-}
-
-
-def dijkstra_shortest_path(start_node: str, goal_node: str) -> list[str]:
-    """Compute shortest node sequence from start_node to goal_node on the directed lane graph."""
-    if start_node == goal_node:
-        return [start_node]
-    pq: list[tuple[float, str]] = [(0.0, start_node)]
-    dist: dict[str, float] = {start_node: 0.0}
-    parent: dict[str, str] = {}
-
-    while pq:
-        d, u = heapq.heappop(pq)
-        if d > dist.get(u, float('inf')):
-            continue
-        if u == goal_node:
-            break
-        for v, w in GRAPH_EDGES[u]:
-            nd = d + w
-            if nd < dist.get(v, float('inf')):
-                dist[v] = nd
-                parent[v] = u
-                heapq.heappush(pq, (nd, v))
-
-    if goal_node not in parent:
-        return []
-    path = [goal_node]
-    cur = goal_node
-    while cur != start_node:
-        cur = parent[cur]
-        path.append(cur)
-    path.reverse()
-    return path
 
 
 class LineFollower(Node):
@@ -170,6 +50,8 @@ class LineFollower(Node):
         self.declare_parameter('max_linear_vel', 0.35)
         self.declare_parameter('min_linear_vel', 0.12)
         self.declare_parameter('max_angular_vel', 1.5)
+        self.declare_parameter('manual_max_linear_vel', 0.35)
+        self.declare_parameter('manual_max_angular_vel', 1.5)
         self.declare_parameter('speed_turn_gain', 0.70)
         self.declare_parameter('search_angular_vel', 0.5)
         self.declare_parameter('lost_timeout_sec', 3.0)
@@ -185,9 +67,16 @@ class LineFollower(Node):
         self.declare_parameter('odom_topic', 'odometry/filtered')
         self.declare_parameter('rviz_goal_topic', '/goal_pose')
         self.declare_parameter('home_station', 'charging_1')
-        self.declare_parameter('battery_runtime_sec', 120.0)
-        self.declare_parameter('low_battery_threshold', 20.0)
-        self.declare_parameter('charge_rate_per_sec', 10.0)
+        self.declare_parameter('battery_runtime_sec', 600.0)
+        self.declare_parameter('low_battery_threshold', 15.0)
+        self.declare_parameter('return_reserve_sec', 15.0)
+        self.declare_parameter('return_safety_factor', 1.8)
+        self.declare_parameter('charge_rate_per_sec', 15.0)
+        self.declare_parameter('auto_dispatch', True)
+        self.declare_parameter('task_dwell_sec', 2.0)
+        self.declare_parameter('stop_distance', 0.45)
+        self.declare_parameter('slow_distance', 0.75)
+        self.declare_parameter('task_stations', ['raw_material', 'assembly', 'quality_check'])
         self.declare_parameter('start_x', 0.0)
         self.declare_parameter('start_y', 0.0)
         self.declare_parameter('start_yaw', 0.0)
@@ -212,7 +101,30 @@ class LineFollower(Node):
         self.is_moving: bool = False
         self.auto_charging: bool = False
         self.ir_error: float | None = None
-        self.ir_stamp_sec: float = 0.0
+        self.last_status: str = 'IDLE'
+        self.task_idx: int = 0
+        self.idle_since_sec: float | None = None
+        self.auto_paused: bool = False
+        self.min_front_dist: float = float('inf')
+        self.scan_stamp_sec: float = 0.0
+        self.sim_stop_fault = ''
+        self.sim_line_lost: bool = False
+        self.battery_before_fault: float | None = None
+        self.robot_ns: str = self.get_namespace().strip('/') or 'lk01'
+        self.blocked_since_sec: float | None = None
+        self.yield_until_sec: float = 0.0
+        self.yield_hold_until_sec: float = 0.0
+        self.fleet_peers: dict[str, dict] = {}
+        bot_num = int(self.robot_ns[-2:]) if self.robot_ns[-2:].isdigit() else 1
+        self.crate_name: str = f'cargo_crate_{bot_num}'
+        self.fork_height: float = 0.03
+        self.carrying_cargo: bool = False
+        self.current_job: tuple[str, str] | None = None
+        self.job_phase: str = 'IDLE'
+        self.fork_op_start_sec: float | None = None
+        self.fork_staged: bool = False
+        self.cargo_pad_xy: tuple[float, float] = STATION_PAD_XY['raw_material']
+        self._pose_req_inflight: bool = False
 
         image_qos = QoSProfile(
             reliability=ReliabilityPolicy.BEST_EFFORT,
@@ -227,18 +139,37 @@ class LineFollower(Node):
         self.planned_path_pub = self.create_publisher(Path, 'line_follower/planned_path', 10)
         self.marker_pub = self.create_publisher(MarkerArray, 'line_follower/stations', 10)
         self.battery_pub = self.create_publisher(BatteryState, 'battery_state', 10)
+        self.v2v_pub = self.create_publisher(String, '/fleet/v2v_status', 10)
+        self.fork_pub = self.create_publisher(Float64, 'fork_cmd', 10)
+        self.fork_attach_pub = self.create_publisher(Empty, 'fork_attach', 10)
+        self.fork_detach_pub = self.create_publisher(Empty, 'fork_detach', 10)
+        self.cargo_pub = self.create_publisher(String, 'cargo_state', 10)
+        self.cargo_marker_pub = self.create_publisher(Marker, 'cargo_marker', 10)
+        self.set_pose_client = self.create_client(SetEntityPose, '/world/factory_dual_lane/set_pose')
 
         self.image_sub = self.create_subscription(
-            CompressedImage, 'camera/image_raw/compressed', self._image_callback, image_qos
+            CompressedImage, 'camera/image/compressed', self._image_callback, image_qos
         )
         self.ir_sub = self.create_subscription(
             Image, 'ir/image_raw', self._ir_callback, image_qos
+        )
+        self.scan_sub = self.create_subscription(
+            LaserScan, 'scan', self._scan_callback, image_qos
         )
         self.odom_sub = self.create_subscription(
             Odometry, str(self.get_parameter('odom_topic').value), self._odom_callback, 10
         )
         self.goal_str_sub = self.create_subscription(
             String, 'line_follower/goal', self._goal_str_callback, 10
+        )
+        self.failsafe_sub = self.create_subscription(
+            String, 'safety_failsafe', self._failsafe_callback, 10
+        )
+        self.global_failsafe_sub = self.create_subscription(
+            String, '/safety_failsafe', self._failsafe_callback, 10
+        )
+        self.v2v_sub = self.create_subscription(
+            String, '/fleet/v2v_status', self._v2v_callback, 10
         )
         rviz_goal_topic = str(self.get_parameter('rviz_goal_topic').value)
         if rviz_goal_topic == '/clicked_point':
@@ -254,6 +185,8 @@ class LineFollower(Node):
         )
         self.marker_timer = self.create_timer(1.0, self._publish_station_markers)
         self.battery_timer = self.create_timer(1.0, self._battery_tick)
+        self.v2v_timer = self.create_timer(0.2, self._publish_v2v)
+        self.fork_timer = self.create_timer(0.1, self._fork_tick)
         self.add_on_set_parameters_callback(self._on_param_change)
 
         self.get_logger().info(
@@ -271,14 +204,29 @@ class LineFollower(Node):
         if home not in FACTORY_STATIONS:
             return False
         hx, hy = GRAPH_NODES[FACTORY_STATIONS[home]]
-        tol = float(self.get_parameter('goal_tolerance').value) + 0.1
+        tol = max(0.35, float(self.get_parameter('goal_tolerance').value) + 0.20)
         return math.hypot(self.current_xy[0] - hx, self.current_xy[1] - hy) <= tol
+
+    def _estimated_return_time_sec(self, home: str) -> float:
+        if home not in FACTORY_STATIONS:
+            return 0.0
+        cur_node = self._nearest_graph_node(*self.current_xy)
+        route = dijkstra_shortest_path(cur_node, FACTORY_STATIONS[home])
+        dist = path_length_meters(route) if route else math.hypot(
+            self.current_xy[0] - GRAPH_NODES[FACTORY_STATIONS[home]][0],
+            self.current_xy[1] - GRAPH_NODES[FACTORY_STATIONS[home]][1],
+        )
+        speed = max(0.10, float(self.get_parameter('max_linear_vel').value) * 0.8)
+        reserve = float(self.get_parameter('return_reserve_sec').value)
+        factor = float(self.get_parameter('return_safety_factor').value)
+        return factor * (dist / speed) + reserve
 
     def _battery_tick(self) -> None:
         runtime = max(10.0, float(self.get_parameter('battery_runtime_sec').value))
         low_thresh = float(self.get_parameter('low_battery_threshold').value)
         charge_rate = float(self.get_parameter('charge_rate_per_sec').value)
         home = str(self.get_parameter('home_station').value)
+        now_sec = self.get_clock().now().nanoseconds * 1e-9
 
         at_dock = self._at_home_dock()
         if at_dock and self.active_goal_name is None:
@@ -290,20 +238,48 @@ class LineFollower(Node):
             )
             if self.battery_pct >= 99.9 and self.auto_charging:
                 self.auto_charging = False
-                self.get_logger().info(f'Battery full (100%) at {home}.')
+                self.idle_since_sec = now_sec
+                self.get_logger().info(f'Battery full (100%) at {home}; resuming factory tasks.')
         else:
-            drain = (100.0 / runtime) if self.is_moving else 0.05
+            drain = (100.0 / runtime) if self.is_moving else 0.02
             self.battery_pct = max(0.0, self.battery_pct - drain)
             status = BatteryState.POWER_SUPPLY_STATUS_DISCHARGING
 
-            if (not self.pendant.hold and self.battery_pct <= low_thresh
+            remaining_sec = (self.battery_pct / 100.0) * runtime
+            needed_return_sec = self._estimated_return_time_sec(home)
+
+            if (not self.pendant.hold
+                    and (remaining_sec <= needed_return_sec or self.battery_pct <= low_thresh)
                     and self.active_goal_name != home and not at_dock):
                 self.auto_charging = True
-                self.get_logger().warn(
-                    f'Low battery ({self.battery_pct:.1f}% <= {low_thresh:.0f}%), '
-                    f'routing to {home}...'
+                self.get_logger().warning(
+                    f'Battery low ({self.battery_pct:.1f}%, ~{remaining_sec:.0f}s left <= '
+                    f'{needed_return_sec:.0f}s needed to return), routing to {home}...'
                 )
                 self._set_named_goal(home)
+
+        # Autonomous factory material-handling job dispatch when idle & sufficiently charged
+        if (bool(self.get_parameter('auto_dispatch').value)
+                and not self.auto_paused
+                and not self.auto_charging
+                and not self.pendant.hold
+                and self.active_goal_name is None
+                and self.job_phase == 'IDLE'
+                and (not at_dock or self.battery_pct >= 99.9)):
+            if MATERIAL_JOBS:
+                if self.idle_since_sec is None:
+                    self.idle_since_sec = now_sec
+                dwell = float(self.get_parameter('task_dwell_sec').value)
+                if (now_sec - self.idle_since_sec) >= dwell:
+                    pick_st, place_st = MATERIAL_JOBS[self.task_idx % len(MATERIAL_JOBS)]
+                    self.task_idx = (self.task_idx + 1) % len(MATERIAL_JOBS)
+                    self.idle_since_sec = None
+                    self.current_job = (pick_st, place_st)
+                    self.job_phase = 'TO_PICK'
+                    self.get_logger().info(f'Auto-dispatching material job: {pick_st} -> {place_st}')
+                    self._set_named_goal(pick_st)
+        else:
+            self.idle_since_sec = None
 
         msg = BatteryState()
         msg.header.stamp = self.get_clock().now().to_msg()
@@ -321,15 +297,26 @@ class LineFollower(Node):
 
     def _set_named_goal(self, name: str) -> None:
         key = name.strip().lower()
+        returning = key == 'return_home'
+        if returning:
+            key = str(self.get_parameter('home_station').value)
+            if key not in FACTORY_STATIONS:
+                return
         if key in ('stop', ''):
             self.pendant.revoke()
+            self.yield_until_sec = self.yield_hold_until_sec = 0.0
+            self.blocked_since_sec = None
             self.active_goal_name = None
             self.route = []
             self.route_idx = 0
+            self.job_phase = 'IDLE'
+            self.current_job = None
+            self.fork_op_start_sec = None
+            self.fork_staged = False
             self.stop_robot()
             self._publish_planned_path()
             self.get_logger().info('Goal cleared; robot stopped.')
-        elif self.pendant.owner:
+        elif self.pendant.owner or self.sim_stop_fault:
             return
         elif key == 'loop':
             self.pendant.hold = False
@@ -343,22 +330,28 @@ class LineFollower(Node):
             goal_node = FACTORY_STATIONS[key]
             route = dijkstra_shortest_path(start_node, goal_node)
             if not route:
-                self.get_logger().warn(f'No path found from {start_node} to {goal_node}')
+                self.get_logger().warning(f'No path found from {start_node} to {goal_node}')
                 return
+            self.auto_paused = returning
             self.pendant.hold = False
             self.active_goal_name = key
+            if self.current_job and key not in self.current_job:
+                self.job_phase = 'IDLE'
+                self.current_job = None
+                self.fork_op_start_sec = None
+                self.fork_staged = False
             self.route = route
             self.route_idx = 1 if len(route) > 1 else 0
             self._publish_planned_path()
             self.get_logger().info(f'Shortest path to {key}: {" -> ".join(route)}')
         else:
-            self.get_logger().warn(
+            self.get_logger().warning(
                 f'Unknown station "{name}". Valid: {", ".join(FACTORY_STATIONS.keys())}, loop, stop'
             )
         self._publish_station_markers()
 
     def _set_point_goal(self, x: float, y: float) -> None:
-        if self.pendant.owner:
+        if self.pendant.owner or self.sim_stop_fault:
             return
         nearest_station = min(
             FACTORY_STATIONS.keys(),
@@ -374,6 +367,7 @@ class LineFollower(Node):
         route = dijkstra_shortest_path(start_node, goal_node)
         if not route:
             return
+        self.auto_paused = False
         self.pendant.hold = False
         self.active_goal_name = goal_node
         self.route = route
@@ -413,17 +407,10 @@ class LineFollower(Node):
 
     def _odom_callback(self, msg: Odometry) -> None:
         self.pendant.observe_odom()
-        ox = msg.pose.pose.position.x
-        oy = msg.pose.pose.position.y
+        x = msg.pose.pose.position.x
+        y = msg.pose.pose.position.y
         q = msg.pose.pose.orientation
-        oyaw = math.atan2(2.0 * (q.w * q.z + q.x * q.y), 1.0 - 2.0 * (q.y * q.y + q.z * q.z))
-
-        sx = float(self.get_parameter('start_x').value)
-        sy = float(self.get_parameter('start_y').value)
-        syaw = float(self.get_parameter('start_yaw').value)
-        x = sx + ox * math.cos(syaw) - oy * math.sin(syaw)
-        y = sy + ox * math.sin(syaw) + oy * math.cos(syaw)
-        yaw = self._wrap_angle(syaw + oyaw)
+        yaw = math.atan2(2.0 * (q.w * q.z + q.x * q.y), 1.0 - 2.0 * (q.y * q.y + q.z * q.z))
 
         self.current_xy = (x, y)
         self.current_yaw = yaw
@@ -435,13 +422,21 @@ class LineFollower(Node):
             dist = math.hypot(x - tx, y - ty)
 
             if self.route_idx == len(self.route) - 1 and dist <= tol:
-                self.get_logger().info(f'Reached destination: {self.active_goal_name}')
+                arrived_station = self.active_goal_name
+                self.get_logger().info(f'Reached destination: {arrived_station}')
                 self.active_goal_name = None
                 self.route = []
                 self.route_idx = 0
                 self.stop_robot()
                 self._publish_planned_path()
                 self._publish_station_markers()
+                now_sec = self.get_clock().now().nanoseconds * 1e-9
+                if self.job_phase == 'TO_PICK' and self.current_job and arrived_station == self.current_job[0]:
+                    self.job_phase = 'PICKING'
+                    self.fork_op_start_sec = now_sec
+                elif self.job_phase == 'TO_PLACE' and self.current_job and arrived_station == self.current_job[1]:
+                    self.job_phase = 'PLACING'
+                    self.fork_op_start_sec = now_sec
             elif self.route_idx < len(self.route) - 1 and dist <= wp_rad:
                 self.route_idx += 1
                 self.get_logger().info(f'Advancing to node {self.route[self.route_idx]}')
@@ -516,7 +511,7 @@ class LineFollower(Node):
         buf = np.frombuffer(msg.data, dtype=np.uint8)
         img = cv2.imdecode(buf, cv2.IMREAD_COLOR)
         if img is None:
-            self.get_logger().warn('Failed to decode CompressedImage', throttle_duration_sec=5.0)
+            self.get_logger().warning('Failed to decode CompressedImage', throttle_duration_sec=5.0)
         return img
 
     def _bgr_to_imgmsg(self, bgr: np.ndarray, header: Header) -> Image:
@@ -533,120 +528,195 @@ class LineFollower(Node):
     def _wrap_angle(a: float) -> float:
         return math.atan2(math.sin(a), math.cos(a))
 
+    def _failsafe_callback(self, msg: String) -> None:
+        cmd = msg.data.strip().lower()
+        if cmd in ('battery_low', 'battery_down', 'battery_zero', 'battery_dead'):
+            if self.battery_before_fault is None:
+                self.battery_before_fault = self.battery_pct
+        if cmd in ('battery_low', 'battery_down'):
+            low_thresh = float(self.get_parameter('low_battery_threshold').value)
+            self.battery_pct = min(self.battery_pct, max(1.0, low_thresh - 1.0))
+            self.get_logger().warning(f'[FAILSAFE] Simulated low battery ({self.battery_pct:.1f}%)')
+        elif cmd in ('battery_zero', 'battery_dead', 'collision', 'obstacle', 'estop'):
+            if cmd in ('battery_zero', 'battery_dead'):
+                self.battery_pct = 0.0
+            self.sim_stop_fault = cmd
+            self.pendant.hold = True
+            self._set_named_goal('stop')
+            self.get_logger().error(f'[FAILSAFE] Simulated {cmd} - robot halted')
+        elif cmd == 'line_lost':
+            self.sim_line_lost = True
+            self.get_logger().warning('[FAILSAFE] Simulated line loss')
+        elif cmd in ('clear', 'reset', 'ok'):
+            if self.sim_stop_fault:
+                # Invalidate any arm request sent before the fault was cleared.
+                self.pendant.revoke()
+            self.sim_stop_fault = ''
+            self.sim_line_lost = False
+            if self.battery_before_fault is not None:
+                self.battery_pct = max(self.battery_pct, self.battery_before_fault)
+                self.battery_before_fault = None
+            self.get_logger().info('[FAILSAFE] Cleared all simulated failsafes')
+        else:
+            self.get_logger().warning(
+                f'Unknown failsafe "{msg.data}". Valid: battery_down, battery_dead, collision, estop, line_lost, clear'
+            )
+
+    def _v2v_callback(self, msg: String) -> None:
+        try:
+            data = json.loads(msg.data)
+        except Exception:
+            return
+        ns = data.get('ns')
+        if ns and ns != self.robot_ns:
+            data['stamp'] = self.get_clock().now().nanoseconds * 1e-9
+            self.fleet_peers[ns] = data
+
+    def _publish_v2v(self) -> None:
+        now_sec = self.get_clock().now().nanoseconds * 1e-9
+        payload = {
+            'ns': self.robot_ns,
+            'x': round(self.current_xy[0], 3),
+            'y': round(self.current_xy[1], 3),
+            'blocked': self.blocked_since_sec is not None,
+            'yielding': now_sec < self.yield_hold_until_sec,
+            'charging_priority': self.auto_charging,
+        }
+        self.v2v_pub.publish(String(data=json.dumps(payload)))
+
+    def _should_yield_to_peer(self, now_sec: float) -> str | None:
+        """Return peer namespace to yield to if a higher-priority peer is nearby."""
+        for ns, peer in self.fleet_peers.items():
+            if (now_sec - peer.get('stamp', 0.0)) > 1.5:
+                continue
+            if peer.get('yielding'):
+                continue
+            dist = math.hypot(self.current_xy[0] - peer['x'], self.current_xy[1] - peer['y'])
+            if dist <= 1.0:
+                # Higher priority: charging_priority=True, or smaller namespace (lk01 > lk02 > lk03 > lk04)
+                peer_prio = (1 if peer.get('charging_priority') else 0, -int(ns[-2:]) if ns[-2:].isdigit() else 0)
+                my_prio = (1 if self.auto_charging else 0, -int(self.robot_ns[-2:]) if self.robot_ns[-2:].isdigit() else 0)
+                if peer_prio > my_prio:
+                    return ns
+        return None
+
+    def _scan_callback(self, msg: LaserScan) -> None:
+        valid = [r for r in msg.ranges if msg.range_min <= r <= msg.range_max and math.isfinite(r)]
+        self.min_front_dist = min(valid) if valid else float('inf')
+        self.scan_stamp_sec = self.get_clock().now().nanoseconds * 1e-9
+
     def _ir_callback(self, msg: Image) -> None:
-        if msg.width <= 0 or msg.height <= 0:
+        if self.pendant.owner or msg.width <= 0 or msg.height <= 0:
             return
-        arr = np.frombuffer(msg.data, dtype=np.uint8)
-        channels = len(arr) // (msg.width * msg.height)
-        if channels >= 3:
-            img = arr.reshape(msg.height, msg.width, channels)[:, :, 0]
-        else:
-            img = arr.reshape(msg.height, msg.width)
 
-        thresh = int(self.get_parameter('black_threshold').value)
-        dark_mask = img < thresh
-        cols = np.where(dark_mask.any(axis=0))[0]
-        if len(cols) > 0:
-            weights = dark_mask.sum(axis=0).astype(float)
-            cx = float(np.sum(np.arange(msg.width) * weights) / np.sum(weights))
-            self.ir_error = (cx - (msg.width - 1) / 2.0) / ((msg.width - 1) / 2.0)
-        else:
-            self.ir_error = None
-        self.ir_stamp_sec = self.get_clock().now().nanoseconds * 1e-9
+        now_sec = self.get_clock().now().nanoseconds * 1e-9
+        stop_dist = float(self.get_parameter('stop_distance').value)
+        slow_dist = float(self.get_parameter('slow_distance').value)
+        scan_fresh = (now_sec - self.scan_stamp_sec) < 0.5
+        front_dist = self.min_front_dist if scan_fresh else float('inf')
 
-    def _image_callback(self, msg: CompressedImage) -> None:
-        if self.pendant.owner:
+        if self.sim_stop_fault or self.pendant.hold or self.battery_pct <= 0.0:
+            self.is_moving = False
+            self.cmd_pub.publish(Twist())
+            if self.battery_pct <= 0.0:
+                reason = 'BATTERY 0% STOP'
+            elif self.sim_stop_fault:
+                reason = 'FAILSAFE STOP'
+            else:
+                reason = 'HOLD'
+            self.last_status = f'{reason} | BAT:{self.battery_pct:.0f}%'
             return
-        frame = self._compressed_to_bgr(msg)
-        if frame is None:
-            return
-        height, width = frame.shape[:2]
 
-        roi_top = int(height * self.get_parameter('roi_top_ratio').value)
-        roi_bottom = int(height * self.get_parameter('roi_bottom_ratio').value)
-        roi_top = max(0, min(roi_top, height - 1))
-        roi_bottom = max(roi_top + 1, min(roi_bottom, height))
+        if self.job_phase in ('PICKING', 'PLACING'):
+            self.is_moving = False
+            self.cmd_pub.publish(Twist())
+            self.last_status = f'FORK {self.job_phase} | BAT:{self.battery_pct:.0f}%'
+            return
+
+        if now_sec < self.yield_until_sec:
+            twist = Twist()
+            twist.linear.x = -0.25
+            self.is_moving = True
+            self.cmd_pub.publish(twist)
+            self.last_status = f'V2V YIELD BACKUP | BAT:{self.battery_pct:.0f}%'
+            return
+
+        if now_sec < self.yield_hold_until_sec:
+            self.is_moving = False
+            self.cmd_pub.publish(Twist())
+            self.last_status = f'V2V YIELD WAIT | BAT:{self.battery_pct:.0f}%'
+            return
+
+        if front_dist <= stop_dist:
+            if self.blocked_since_sec is None:
+                self.blocked_since_sec = now_sec
+            elif (now_sec - self.blocked_since_sec) >= 1.5:
+                peer_ns = self._should_yield_to_peer(now_sec)
+                if peer_ns is not None:
+                    self.yield_until_sec = now_sec + 1.5
+                    self.yield_hold_until_sec = now_sec + 3.5
+                    self.blocked_since_sec = None
+                    self.get_logger().info(f'[V2V] Yielding to {peer_ns}: backing up to give way')
+                    return
+            self.is_moving = False
+            self.cmd_pub.publish(Twist())
+            self.last_status = f'OBSTACLE {front_dist:.2f}m | BAT:{self.battery_pct:.0f}%'
+            return
+        self.blocked_since_sec = None
 
         if self.active_goal_name is None:
-            twist = Twist()
             self.is_moving = False
-            self.cmd_pub.publish(twist)
-            if self.get_parameter('publish_debug_image').value:
-                st = 'CHARGING' if self._at_home_dock() and self.battery_pct < 99.9 else 'IDLE'
-                self._publish_debug(frame, msg.header, roi_top, roi_bottom, None, None, f'{st} | BAT:{self.battery_pct:.0f}%')
+            self.cmd_pub.publish(Twist())
+            st = 'CHARGING' if self._at_home_dock() and self.battery_pct < 99.9 else 'IDLE'
+            self.last_status = f'{st} | BAT:{self.battery_pct:.0f}%'
             return
 
-        # Check if we need an intersection / lane-switch turn toward the next planned node
+        # Intersection / lane-switch turn toward next planned graph node
         if self.route and self.route_idx < len(self.route):
             tx, ty = GRAPH_NODES[self.route[self.route_idx]]
             desired_yaw = math.atan2(ty - self.current_xy[1], tx - self.current_xy[0])
             yaw_err = self._wrap_angle(desired_yaw - self.current_yaw)
-            if abs(yaw_err) > 0.35:
+            if abs(yaw_err) > 0.25:
                 twist = Twist()
                 max_ang = float(self.get_parameter('max_angular_vel').value)
-                twist.linear.x = 0.08 if abs(yaw_err) > 0.8 else 0.16
+                twist.linear.x = 0.02 if abs(yaw_err) > 0.5 else 0.12
                 twist.angular.z = max(-max_ang, min(max_ang, 2.0 * yaw_err))
+                self.is_moving = True
                 self.cmd_pub.publish(twist)
-                if self.get_parameter('publish_debug_image').value:
-                    self._publish_debug(
-                        frame, msg.header, roi_top, roi_bottom, None, None,
-                        f'TURN -> {self.route[self.route_idx]} ({math.degrees(yaw_err):.0f} deg)'
-                    )
+                self.last_status = f'TURN -> {self.route[self.route_idx]} ({math.degrees(yaw_err):.0f} deg)'
                 return
 
-        roi = frame[roi_top:roi_bottom, :]
-        gray = cv2.cvtColor(roi, cv2.COLOR_BGR2GRAY)
-        blurred = cv2.GaussianBlur(gray, (5, 5), 0)
-        thresh_val = int(self.get_parameter('black_threshold').value)
-        _, mask = cv2.threshold(blurred, thresh_val, 255, cv2.THRESH_BINARY_INV)
+        arr = np.frombuffer(msg.data, dtype=np.uint8)
+        channels = len(arr) // (msg.width * msg.height)
+        img = arr.reshape(msg.height, msg.width, channels)[:, :, 0] if channels >= 3 else arr.reshape(msg.height, msg.width)
 
-        kernel = np.ones((3, 3), np.uint8)
-        mask = cv2.morphologyEx(mask, cv2.MORPH_OPEN, kernel)
-        mask = cv2.morphologyEx(mask, cv2.MORPH_CLOSE, kernel)
+        thresh = int(self.get_parameter('black_threshold').value)
+        dark_mask = img < thresh
+        col_hits = dark_mask.sum(axis=0).astype(float)
+        cols = np.where(col_hits > 0)[0]
 
-        contours, _ = cv2.findContours(mask, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
-        min_area = float(self.get_parameter('min_contour_area').value)
-        valid_contours = [c for c in contours if cv2.contourArea(c) >= min_area]
+        error: float | None = None
+        if len(cols) > 0 and not self.sim_line_lost:
+            # Split into contiguous column runs and pick the run closest to center (handles T-junctions)
+            runs = np.split(cols, np.where(np.diff(cols) > 1)[0] + 1)
+            mid = (msg.width - 1) / 2.0
+            best_cx = None
+            best_dist = float('inf')
+            for run in runs:
+                w = col_hits[run]
+                cx = float(np.sum(run * w) / np.sum(w))
+                if abs(cx - mid) < best_dist:
+                    best_dist = abs(cx - mid)
+                    best_cx = cx
+            if best_cx is not None:
+                error = (best_cx - mid) / mid
 
+        self.ir_error = error
         now_sec = self.get_clock().now().nanoseconds * 1e-9
         dt = (now_sec - self.last_time) if self.last_time is not None else 0.0
         self.last_time = now_sec
 
         twist = Twist()
-        cx_global = None
-        cy_global = None
-        cam_error: float | None = None
-
-        if valid_contours:
-            # Prefer contour closest to image center to stay locked at T-junctions
-            best_cx, best_cy, best_score = None, None, float('inf')
-            for c in valid_contours:
-                m = cv2.moments(c)
-                if m['m00'] > 0:
-                    cx = m['m10'] / m['m00']
-                    cy = m['m01'] / m['m00']
-                    score = abs(cx - width / 2.0)
-                    if score < best_score:
-                        best_score = score
-                        best_cx, best_cy = cx, cy
-
-            if best_cx is not None and best_cy is not None:
-                cx_global = int(best_cx)
-                cy_global = int(best_cy) + roi_top
-                cam_error = (best_cx - (width / 2.0)) / (width / 2.0)
-
-        ir_fresh = (self.ir_error is not None) and ((now_sec - self.ir_stamp_sec) < 0.25)
-        ir_err = self.ir_error if ir_fresh else None
-
-        # Fuse bottom IR bar (65%) and front camera lookahead (35%), with single-sensor fallback
-        error: float | None = None
-        if ir_err is not None and cam_error is not None:
-            error = 0.65 * ir_err + 0.35 * cam_error
-        elif ir_err is not None:
-            error = ir_err
-        elif cam_error is not None:
-            error = cam_error
-
         if error is not None:
             kp = float(self.get_parameter('kp').value)
             ki = float(self.get_parameter('ki').value)
@@ -664,27 +734,46 @@ class LineFollower(Node):
 
             angular_z = max(-max_ang, min(max_ang, -(kp * error + ki * self.integral + kd * derivative)))
             linear_x = max(min_lin, min(max_lin, max_lin * (1.0 - turn_gain * abs(error))))
+            if front_dist < slow_dist and slow_dist > stop_dist:
+                scale = max(0.25, (front_dist - stop_dist) / (slow_dist - stop_dist))
+                linear_x *= scale
 
             twist.linear.x = float(linear_x)
             twist.angular.z = float(angular_z)
             self.prev_error = error
             self.last_error = error
             self.lost_since = None
+            self.last_status = f'IR -> {self.active_goal_name} v={linear_x:.2f} | BAT:{self.battery_pct:.0f}%'
         else:
-            if self.lost_since is None:
-                self.lost_since = now_sec
-            if (now_sec - self.lost_since) < float(self.get_parameter('lost_timeout_sec').value) and abs(self.last_error) > 1e-3:
-                twist.angular.z = -math.copysign(float(self.get_parameter('search_angular_vel').value), self.last_error)
+            # If IR loses the line while on a planned route, guide toward the next graph node to re-acquire
+            if self.route and self.route_idx < len(self.route):
+                tx, ty = GRAPH_NODES[self.route[self.route_idx]]
+                desired_yaw = math.atan2(ty - self.current_xy[1], tx - self.current_xy[0])
+                yaw_err = self._wrap_angle(desired_yaw - self.current_yaw)
+                max_ang = float(self.get_parameter('max_angular_vel').value)
+                twist.linear.x = 0.10 if abs(yaw_err) < 0.5 else 0.02
+                twist.angular.z = max(-max_ang, min(max_ang, 2.0 * yaw_err))
+                self.last_status = f'RECOVER -> {self.route[self.route_idx]} | BAT:{self.battery_pct:.0f}%'
+            else:
+                if self.lost_since is None:
+                    self.lost_since = now_sec
+                if (now_sec - self.lost_since) < float(self.get_parameter('lost_timeout_sec').value) and abs(self.last_error) > 1e-3:
+                    twist.angular.z = -math.copysign(float(self.get_parameter('search_angular_vel').value), self.last_error)
+                self.last_status = f'IR LOST ({self.active_goal_name}) | BAT:{self.battery_pct:.0f}%'
 
         self.is_moving = abs(twist.linear.x) > 0.01 or abs(twist.angular.z) > 0.01
         self.cmd_pub.publish(twist)
 
-        if self.get_parameter('publish_debug_image').value:
-            ir_tag = 'IR:ON' if ir_err is not None else 'IR:OFF'
-            label = f'GO: {self.active_goal_name} {ir_tag} | BAT:{self.battery_pct:.0f}%'
-            if error is None:
-                label = f'LINE LOST ({self.active_goal_name}) | BAT:{self.battery_pct:.0f}%'
-            self._publish_debug(frame, msg.header, roi_top, roi_bottom, cx_global, cy_global, label)
+    def _image_callback(self, msg: CompressedImage) -> None:
+        if not self.get_parameter('publish_debug_image').value:
+            return
+        frame = self._compressed_to_bgr(msg)
+        if frame is None:
+            return
+        height = frame.shape[0]
+        roi_top = max(0, min(int(height * self.get_parameter('roi_top_ratio').value), height - 1))
+        roi_bottom = max(roi_top + 1, min(int(height * self.get_parameter('roi_bottom_ratio').value), height))
+        self._publish_debug(frame, msg.header, roi_top, roi_bottom, None, None, self.last_status)
 
     def _publish_debug(
         self, frame: np.ndarray, header: Header, roi_top: int, roi_bottom: int,
@@ -701,6 +790,110 @@ class LineFollower(Node):
             color = (0, 200, 255)
         cv2.putText(debug, status, (10, 30), cv2.FONT_HERSHEY_SIMPLEX, 0.7, color, 2)
         self.debug_pub.publish(self._bgr_to_imgmsg(debug, header))
+
+    def _send_crate_pose(self, x: float, y: float, z: float, yaw: float) -> None:
+        if self._pose_req_inflight or not self.set_pose_client.service_is_ready():
+            return
+        req = SetEntityPose.Request()
+        req.entity.name = self.crate_name
+        req.pose.position.x = float(x)
+        req.pose.position.y = float(y)
+        req.pose.position.z = float(z)
+        req.pose.orientation.z = math.sin(yaw / 2.0)
+        req.pose.orientation.w = math.cos(yaw / 2.0)
+        self._pose_req_inflight = True
+        fut = self.set_pose_client.call_async(req)
+        fut.add_done_callback(lambda _f: setattr(self, '_pose_req_inflight', False))
+
+    def _publish_cargo_marker(self, x: float, y: float, z: float, yaw: float) -> None:
+        m = Marker()
+        m.header.frame_id = 'map'
+        m.header.stamp = self.get_clock().now().to_msg()
+        m.ns = f'{self.robot_ns}_cargo'
+        m.id = 0
+        m.type = Marker.CUBE
+        m.action = Marker.ADD
+        m.pose.position.x = float(x)
+        m.pose.position.y = float(y)
+        m.pose.position.z = float(z)
+        m.pose.orientation.z = math.sin(yaw / 2.0)
+        m.pose.orientation.w = math.cos(yaw / 2.0)
+        m.scale.x = 0.11
+        m.scale.y = 0.11
+        m.scale.z = 0.09
+        m.color.r = 0.88 if self.carrying_cargo else 0.55
+        m.color.g = 0.58 if self.carrying_cargo else 0.42
+        m.color.b = 0.18
+        m.color.a = 0.95
+        self.cargo_marker_pub.publish(m)
+
+    def _fork_tick(self) -> None:
+        now_sec = self.get_clock().now().nanoseconds * 1e-9
+
+        if self.job_phase == 'PICKING' and self.fork_op_start_sec is not None:
+            dt = now_sec - self.fork_op_start_sec
+            if dt < 0.75:
+                self.fork_height = 0.0
+                if dt >= 0.35 and not self.fork_staged:
+                    self.fork_staged = True
+                    cx = self.current_xy[0] + 0.23 * math.cos(self.current_yaw)
+                    cy = self.current_xy[1] + 0.23 * math.sin(self.current_yaw)
+                    self._send_crate_pose(cx, cy, 0.095, self.current_yaw)
+            elif dt < 1.8:
+                if not self.carrying_cargo and self.current_job:
+                    self.fork_attach_pub.publish(Empty())
+                    self.carrying_cargo = True
+                    self.get_logger().info(
+                        f'Forklift PICKED material at {self.current_job[0]} -> delivering to {self.current_job[1]}'
+                    )
+                self.fork_height = 0.11
+            else:
+                if self.current_job:
+                    self.job_phase = 'TO_PLACE'
+                    self.fork_op_start_sec = None
+                    self.fork_staged = False
+                    self._set_named_goal(self.current_job[1])
+
+        elif self.job_phase == 'PLACING' and self.fork_op_start_sec is not None:
+            dt = now_sec - self.fork_op_start_sec
+            if dt < 0.7:
+                self.fork_height = 0.0
+            elif dt < 1.5:
+                if self.carrying_cargo and self.current_job:
+                    self.fork_detach_pub.publish(Empty())
+                    self.carrying_cargo = False
+                    self.get_logger().info(f'Forklift UNLOADED material at {self.current_job[1]}')
+                self.fork_height = 0.03
+            else:
+                if self.current_job:
+                    self.cargo_pad_xy = STATION_PAD_XY.get(self.current_job[1], self.current_xy)
+                    self._send_crate_pose(self.cargo_pad_xy[0], self.cargo_pad_xy[1], 0.075, 0.0)
+                self.job_phase = 'IDLE'
+                self.current_job = None
+                self.fork_op_start_sec = None
+                self.fork_staged = False
+                self.idle_since_sec = now_sec
+
+        self.fork_pub.publish(Float64(data=float(self.fork_height)))
+
+        if self.carrying_cargo:
+            cx = self.current_xy[0] + 0.23 * math.cos(self.current_yaw)
+            cy = self.current_xy[1] + 0.23 * math.sin(self.current_yaw)
+            cz = 0.085 + self.fork_height
+            self._publish_cargo_marker(cx, cy, cz, self.current_yaw)
+        else:
+            self._publish_cargo_marker(self.cargo_pad_xy[0], self.cargo_pad_xy[1], 0.055, 0.0)
+
+        payload = {
+            'robot': self.robot_ns,
+            'crate': self.crate_name,
+            'carrying': self.carrying_cargo,
+            'job_phase': self.job_phase,
+            'fork_height': round(self.fork_height, 3),
+            'from': self.current_job[0] if self.current_job else None,
+            'to': self.current_job[1] if self.current_job else None,
+        }
+        self.cargo_pub.publish(String(data=json.dumps(payload)))
 
     def stop_robot(self) -> None:
         self.cmd_pub.publish(Twist())

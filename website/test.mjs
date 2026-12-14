@@ -56,15 +56,15 @@ try {
     assert.ok(await camera.isHidden());
     await page.click('[data-view="normal"]');
     assert.ok(await camera.isVisible());
-    assert.deepEqual(await camera.evaluate(el => [el.width, el.height]), [640, 480]);
+    assert.deepEqual(await camera.evaluate(el => [el.width, el.height]), [640, 400]);
     // The raw frame has a dark stripe in the middle and light ground on both sides.
     assert.ok((await pixel(320, 370))[0] < 65);
     assert.ok((await pixel(100, 370))[0] > 150);
     // Check the configured crop and the centroid of the raw stripe independently.
     const parameters = load(await readFile(fixture ? join(fixture, "line_follower.yaml")
       : "../src/linekart/configs/line_follower.yaml", "utf8")).line_follower.ros__parameters;
-    const top = Math.trunc(parameters.roi_top_ratio * 480);
-    const bottom = Math.trunc(parameters.roi_bottom_ratio * 480);
+    const top = Math.trunc(parameters.roi_top_ratio * 400);
+    const bottom = Math.trunc(parameters.roi_bottom_ratio * 400);
     const stripeY = await camera.evaluate((el, [top, bottom, threshold]) => {
       const pixels = el.getContext("2d").getImageData(0, top, el.width, bottom - top).data;
       let sum = 0, count = 0;
@@ -161,8 +161,12 @@ try {
     "left_wheel",
     "caster_shaft",
     "caster_ball",
+    "fork_mast_link",
+    "fork_carriage_link",
     "camera_link",
     "imu_link",
+    "ir_link",
+    "distance_link",
   ];
   assert.equal(await page.locator("#parts button").count(), expectedLinks.length);
   assert.equal(await page.getAttribute("#source", "download"), "linekart.urdf.xacro");
@@ -192,7 +196,7 @@ try {
     assert.equal(await page.textContent("#details dd"), id);
     if (id === "caster_shaft") await verifyDetails("45 g", "silver", "#A6ADB8");
     if (id === "imu_link") await verifyDetails("10 g", "yellow", "#F2C714");
-    if (id === "camera_link") await verifyDetails("50 g", "orange", "#FF610D");
+    if (id === "camera_link") await verifyDetails("60 g", "orange", "#FF610D");
     if (id === "caster_ball")
       await verifyDetails("35 g", "charcoal", "#1F2429");
   }

@@ -3,12 +3,14 @@
 
   <xacro:arg name="use_gazebo" default="true"/>
   <xacro:arg name="robot_ns" default=""/>
+  <xacro:arg name="enable_depth_camera" default="false"/>
 
   <!-- 1. Variables, materials, and macros must come first -->
   <xacro:include filename="properties.xacro"/>
   
   <!-- 2. Robot links and joints -->
   <xacro:include filename="base.xacro"/>
+  <xacro:include filename="forklift.xacro"/>
 
   <!-- 3. Robot sensors -->
   <xacro:include filename="sensors.xacro"/>

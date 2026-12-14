@@ -12,6 +12,7 @@ def generate_launch_description():
     pkg_linekart = get_package_share_directory('linekart')
     default_world_path = os.path.join(pkg_linekart, 'worlds', 'factory_dual_lane.sdf')
 
+    num_bots = LaunchConfiguration('num_bots')
     use_rviz = LaunchConfiguration('use_rviz')
     headless = LaunchConfiguration('headless')
     use_rosbridge = LaunchConfiguration('use_rosbridge')
@@ -22,6 +23,7 @@ def generate_launch_description():
             os.path.join(pkg_linekart, 'launch', 'gazebo.launch.py')
         ),
         launch_arguments={
+            'num_bots': num_bots,
             'use_rviz': use_rviz,
             'headless': headless,
             'world': world,
@@ -32,6 +34,9 @@ def generate_launch_description():
         PythonLaunchDescriptionSource(
             os.path.join(pkg_linekart, 'launch', 'line_follower.launch.py')
         ),
+        launch_arguments={
+            'num_bots': num_bots,
+        }.items(),
     )
 
     rosbridge_node = Node(
@@ -46,7 +51,24 @@ def generate_launch_description():
         }],
     )
 
+    distance_mapper_node = Node(
+        package='linekart',
+        executable='distance_mapper',
+        name='distance_mapper',
+        output='screen',
+        parameters=[{
+            'num_bots': num_bots,
+            'world': world,
+            'use_sim_time': True,
+        }],
+    )
+
     return LaunchDescription([
+        DeclareLaunchArgument(
+            'num_bots',
+            default_value='1',
+            description='Number of robots to spawn and control (1-4)',
+        ),
         DeclareLaunchArgument(
             'use_rviz',
             default_value='true',
@@ -69,5 +91,6 @@ def generate_launch_description():
         ),
         gazebo_launch,
         line_follower_launch,
+        distance_mapper_node,
         rosbridge_node,
     ])

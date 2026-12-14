@@ -16,6 +16,7 @@ setup(
         (os.path.join('share', package_name, 'urdf', 'sensors'), glob(os.path.join('urdf', 'sensors', '*.xacro'))),
         (os.path.join('share', package_name, 'configs'), glob(os.path.join('configs', '*'))),
         (os.path.join('share', package_name, 'worlds'), glob(os.path.join('worlds', '*'))),
+        (os.path.join('share', package_name, 'maps'), glob(os.path.join('maps', '*'))),
     ],
     package_data={'': ['py.typed']},
     install_requires=['setuptools'],
@@ -32,7 +33,9 @@ setup(
     entry_points={
         'console_scripts': [
             'state_publisher=linekart.demo.state_publisher:main',
+            'dashboard_world=linekart.dashboard_world:main',
             'line_follower=linekart.control.line_follower:main',
+            'distance_mapper=linekart.control.distance_mapper:main',
         ],
     },
 )

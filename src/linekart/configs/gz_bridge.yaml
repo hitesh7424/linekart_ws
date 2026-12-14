@@ -1,4 +1,4 @@
-# ros_gz_bridge configuration for 4-robot fleet (lk01..lk04)
+# ros_gz_bridge configuration for 4-robot fleet (lk01..lk04, IR + odom + IMU)
 - ros_topic_name: "/clock"
   gz_topic_name: "/clock"
   ros_type_name: "rosgraph_msgs/msg/Clock"
@@ -30,12 +30,6 @@
   gz_type_name: "gz.msgs.Model"
   lazy: true
   direction: GZ_TO_ROS
-- ros_topic_name: "/lk01/camera/camera_info"
-  gz_topic_name: "/lk01/camera/camera_info"
-  ros_type_name: "sensor_msgs/msg/CameraInfo"
-  gz_type_name: "gz.msgs.CameraInfo"
-  lazy: true
-  direction: GZ_TO_ROS
 - ros_topic_name: "/lk01/imu"
   gz_topic_name: "/lk01/imu"
   ros_type_name: "sensor_msgs/msg/Imu"
@@ -46,6 +40,12 @@
   gz_topic_name: "/lk01/ir/image_raw"
   ros_type_name: "sensor_msgs/msg/Image"
   gz_type_name: "gz.msgs.Image"
+  lazy: true
+  direction: GZ_TO_ROS
+- ros_topic_name: "/lk01/scan"
+  gz_topic_name: "/lk01/scan"
+  ros_type_name: "sensor_msgs/msg/LaserScan"
+  gz_type_name: "gz.msgs.LaserScan"
   lazy: true
   direction: GZ_TO_ROS
 
@@ -74,12 +74,6 @@
   gz_type_name: "gz.msgs.Model"
   lazy: true
   direction: GZ_TO_ROS
-- ros_topic_name: "/lk02/camera/camera_info"
-  gz_topic_name: "/lk02/camera/camera_info"
-  ros_type_name: "sensor_msgs/msg/CameraInfo"
-  gz_type_name: "gz.msgs.CameraInfo"
-  lazy: true
-  direction: GZ_TO_ROS
 - ros_topic_name: "/lk02/imu"
   gz_topic_name: "/lk02/imu"
   ros_type_name: "sensor_msgs/msg/Imu"
@@ -90,6 +84,12 @@
   gz_topic_name: "/lk02/ir/image_raw"
   ros_type_name: "sensor_msgs/msg/Image"
   gz_type_name: "gz.msgs.Image"
+  lazy: true
+  direction: GZ_TO_ROS
+- ros_topic_name: "/lk02/scan"
+  gz_topic_name: "/lk02/scan"
+  ros_type_name: "sensor_msgs/msg/LaserScan"
+  gz_type_name: "gz.msgs.LaserScan"
   lazy: true
   direction: GZ_TO_ROS
 
@@ -118,12 +118,6 @@
   gz_type_name: "gz.msgs.Model"
   lazy: true
   direction: GZ_TO_ROS
-- ros_topic_name: "/lk03/camera/camera_info"
-  gz_topic_name: "/lk03/camera/camera_info"
-  ros_type_name: "sensor_msgs/msg/CameraInfo"
-  gz_type_name: "gz.msgs.CameraInfo"
-  lazy: true
-  direction: GZ_TO_ROS
 - ros_topic_name: "/lk03/imu"
   gz_topic_name: "/lk03/imu"
   ros_type_name: "sensor_msgs/msg/Imu"
@@ -134,6 +128,12 @@
   gz_topic_name: "/lk03/ir/image_raw"
   ros_type_name: "sensor_msgs/msg/Image"
   gz_type_name: "gz.msgs.Image"
+  lazy: true
+  direction: GZ_TO_ROS
+- ros_topic_name: "/lk03/scan"
+  gz_topic_name: "/lk03/scan"
+  ros_type_name: "sensor_msgs/msg/LaserScan"
+  gz_type_name: "gz.msgs.LaserScan"
   lazy: true
   direction: GZ_TO_ROS
 
@@ -162,12 +162,6 @@
   gz_type_name: "gz.msgs.Model"
   lazy: true
   direction: GZ_TO_ROS
-- ros_topic_name: "/lk04/camera/camera_info"
-  gz_topic_name: "/lk04/camera/camera_info"
-  ros_type_name: "sensor_msgs/msg/CameraInfo"
-  gz_type_name: "gz.msgs.CameraInfo"
-  lazy: true
-  direction: GZ_TO_ROS
 - ros_topic_name: "/lk04/imu"
   gz_topic_name: "/lk04/imu"
   ros_type_name: "sensor_msgs/msg/Imu"
@@ -180,3 +174,85 @@
   gz_type_name: "gz.msgs.Image"
   lazy: true
   direction: GZ_TO_ROS
+- ros_topic_name: "/lk04/scan"
+  gz_topic_name: "/lk04/scan"
+  ros_type_name: "sensor_msgs/msg/LaserScan"
+  gz_type_name: "gz.msgs.LaserScan"
+  lazy: true
+  direction: GZ_TO_ROS
+
+# --- Forklift actuator commands (lk01..lk04) ---
+- ros_topic_name: "/lk01/fork_cmd"
+  gz_topic_name: "/lk01/fork_cmd"
+  ros_type_name: "std_msgs/msg/Float64"
+  gz_type_name: "gz.msgs.Double"
+  lazy: true
+  direction: ROS_TO_GZ
+- ros_topic_name: "/lk02/fork_cmd"
+  gz_topic_name: "/lk02/fork_cmd"
+  ros_type_name: "std_msgs/msg/Float64"
+  gz_type_name: "gz.msgs.Double"
+  lazy: true
+  direction: ROS_TO_GZ
+- ros_topic_name: "/lk03/fork_cmd"
+  gz_topic_name: "/lk03/fork_cmd"
+  ros_type_name: "std_msgs/msg/Float64"
+  gz_type_name: "gz.msgs.Double"
+  lazy: true
+  direction: ROS_TO_GZ
+- ros_topic_name: "/lk04/fork_cmd"
+  gz_topic_name: "/lk04/fork_cmd"
+  ros_type_name: "std_msgs/msg/Float64"
+  gz_type_name: "gz.msgs.Double"
+  lazy: true
+  direction: ROS_TO_GZ
+
+# --- Forklift attach/detach triggers (lk01..lk04) ---
+- ros_topic_name: "/lk01/fork_attach"
+  gz_topic_name: "/lk01/fork_attach"
+  ros_type_name: "std_msgs/msg/Empty"
+  gz_type_name: "gz.msgs.Empty"
+  lazy: true
+  direction: ROS_TO_GZ
+- ros_topic_name: "/lk01/fork_detach"
+  gz_topic_name: "/lk01/fork_detach"
+  ros_type_name: "std_msgs/msg/Empty"
+  gz_type_name: "gz.msgs.Empty"
+  lazy: true
+  direction: ROS_TO_GZ
+- ros_topic_name: "/lk02/fork_attach"
+  gz_topic_name: "/lk02/fork_attach"
+  ros_type_name: "std_msgs/msg/Empty"
+  gz_type_name: "gz.msgs.Empty"
+  lazy: true
+  direction: ROS_TO_GZ
+- ros_topic_name: "/lk02/fork_detach"
+  gz_topic_name: "/lk02/fork_detach"
+  ros_type_name: "std_msgs/msg/Empty"
+  gz_type_name: "gz.msgs.Empty"
+  lazy: true
+  direction: ROS_TO_GZ
+- ros_topic_name: "/lk03/fork_attach"
+  gz_topic_name: "/lk03/fork_attach"
+  ros_type_name: "std_msgs/msg/Empty"
+  gz_type_name: "gz.msgs.Empty"
+  lazy: true
+  direction: ROS_TO_GZ
+- ros_topic_name: "/lk03/fork_detach"
+  gz_topic_name: "/lk03/fork_detach"
+  ros_type_name: "std_msgs/msg/Empty"
+  gz_type_name: "gz.msgs.Empty"
+  lazy: true
+  direction: ROS_TO_GZ
+- ros_topic_name: "/lk04/fork_attach"
+  gz_topic_name: "/lk04/fork_attach"
+  ros_type_name: "std_msgs/msg/Empty"
+  gz_type_name: "gz.msgs.Empty"
+  lazy: true
+  direction: ROS_TO_GZ
+- ros_topic_name: "/lk04/fork_detach"
+  gz_topic_name: "/lk04/fork_detach"
+  ros_type_name: "std_msgs/msg/Empty"
+  gz_type_name: "gz.msgs.Empty"
+  lazy: true
+  direction: ROS_TO_GZ
