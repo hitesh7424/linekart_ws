@@ -3,10 +3,12 @@
 !/vercel.json
 !/src/
 /src/*
-!/src/robo_description/
-/src/robo_description/*
-!/src/robo_description/urdf/
-!/src/robo_description/meshes/
+!/src/diff_robo/
+/src/diff_robo/*
+!/src/diff_robo/diff_robo_description/
+/src/diff_robo/diff_robo_description/*
+!/src/diff_robo/diff_robo_description/urdf/
+!/src/diff_robo/diff_robo_description/meshes/
 !/src/robo_gazebo/
 /src/robo_gazebo/*
 !/src/robo_gazebo/worlds/

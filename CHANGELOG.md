@@ -2,6 +2,20 @@
 
 All workspace change log entries are preserved here.
 
+### `diff_robo` Package Restructuring & Modular Attachments (2026-12-18)
+
+- Moved all diff-drive robot packages into `src/diff_robo/` and renamed them from `robo_*` to `diff_robo_*` (`diff_robo_description`, `diff_robo_control`, `diff_robo_perception`, `diff_robo_localization`, `diff_robo_mapping`, `diff_robo_navigation`, `diff_robo_docking`, `diff_robo_teleop`, `diff_robo_web_bridge`), keeping `robo_bringup` and `robo_gazebo` as common workspace packages.
+- Renamed the URDF/Gazebo robot entity to `diff_robo` and added modular attachment flags (`enable_top_plate`, `enable_ir_module`, `enable_lidar`, `enable_stereo_camera`, `enable_imu`) in `diff_robo_description`, `robo_gazebo`, and `robo_bringup`.
+- Updated `website/` (`description.mjs`, `model.js`, `index.html`, `README.md`), `.vercelignore`, and `test_workspace_integration.py` for the new `src/diff_robo/diff_robo_*` layout.
+
+### Safety Hardening, Navigation Validation, ArUco Docking, Web/RViz & Line-Following Prep (2026-12-18)
+
+- **Stage 1 (Safety & architecture)**: Enforced `odom`, `joints`, `scan`, `imu`, and `odometry/filtered` health for `AUTONOMOUS` mode in `safety_controller.py`; switched safety timer to `STEADY_TIME`; added persistent `IDLE` and latched `FAULT` (`control/fault_reset`); blocked stale command buffering during `IDLE`/`FAULT`/`ESTOP`; added `OnProcessExit` zero-`Twist` watchdog in `control.launch.py`; added cancellation verification and retries in `nav_safety_bridge.py`; added `/tf` `map` frame pose resolution in `website/dashboard.js`; made `slam_map_sync.py` atomic with temp staging and YAML/PGM validation; removed silent `room.yaml` fallback for unknown worlds in `bringup.launch.py`; expanded `test_workspace_integration.py`.
+- **Stage 2 (Nav2 validation)**: Validated `mode:=navigation`, `mode:=slam_nav`, and `robot_namespace:=robo1` in headless Gazebo; fixed YAML namespace wrapping in `robo_navigation/launch/navigation.launch.py`.
+- **Stage 3 (ArUco perception)**: Added `aruco_detector.py` and `aruco_detector.yaml` in `robo_perception` (`DICT_4X4_50`, ID `0`, `0.075 m`, `SOLVEPNP_IPPE_SQUARE`, reprojection error & timestamp checks, `/perception/aruco/pose`, `/perception/aruco/status`, `/perception/aruco/debug_image`).
+- **Stage 4–5 (Autonomous docking)**: Created `robo_docking` (`docking_server.py`, `docking_stations.yaml`, `docking.launch.py`) using `nav2_msgs/action/DockRobot` & `UndockRobot` routed through `docking/cmd_vel` with forward/rear `/scan` collision checks; validated docking, undocking, cancellation, unknown station rejection, and E-stop abort in headless Gazebo.
+- **Stage 6–7 (Web/RViz & line-following prep)**: Added docking controls and live center camera canvas to `website/index.html` + `website/dashboard.js`, added `/docking/markers` and `/perception/aruco/pose` to `navigation.rviz`, and added `line_detector.py` + `line_detector.yaml` in `robo_perception`.
+
 ### Modularization, Centralized Safety, EKF, SLAM, Nav2 & Web Integration (2026-12-18)
 
 - **Package restructuring (Stage 1)**: Split `stereo_depth.py` into `robo_perception`, `teach_pendant.py` into `robo_teleop`, and `web_control.py` + `web_control.launch.py` into `robo_web_bridge`. Removed direct launching of application nodes and `robo_control` dependency from `robo_gazebo`.

@@ -1,6 +1,6 @@
 # Robo website
 
-The explorer loads the current `robo_description` Xacro and STL meshes directly from the ROS workspace. Inspect individual components, view the exploded assembly, or use **Live Simulation** to drive the robot on an empty floor in MuJoCo. The browser physics uses primitive collision proxies and simulated stereo views.
+The explorer loads the current `diff_robo_description` Xacro and STL meshes directly from the ROS workspace. Inspect individual components, view the exploded assembly, or use **Live Simulation** to drive the robot on an empty floor in MuJoCo. The browser physics uses primitive collision proxies and simulated stereo views.
 
 ## Run locally
 
@@ -32,7 +32,7 @@ In another terminal:
 cd ~/robo_ws
 source /opt/ros/lyrical/setup.bash
 source install/setup.bash
-ros2 launch robo_web_bridge web_control.launch.py
+ros2 launch diff_robo_web_bridge web_control.launch.py
 ```
 
 Open [Dashboard](http://127.0.0.1:5173/#dashboard) and connect to `ws://127.0.0.1:9090`. For a namespaced robot, launch both ROS commands with the same `robot_namespace:=robo1` argument and enter `robo1` in the dashboard.
@@ -67,3 +67,17 @@ The Robo laptop, simulation, relay and tunnel service must be running to receive
 ## Verification
 
 Run `npm test` after building, or `npm test -- --dev` to exercise the development server and portable build. Tests use mocked ROS WebSocket messages. Set `CHROME_PATH` if Chrome is installed somewhere other than `/usr/bin/google-chrome`.
+
+## Redesigned workspaces
+
+The public overview uses the current CAD assembly and CAD-derived static previews (`robo-*.png`). The interactive model is loaded on demand, with the Xacro visual materials and separate URDF collision geometry. Use `#explorer` for the grouped part hierarchy, engineering overlays and continuous exploded view, and `#simulation` for the independent browser MuJoCo workspace. The portable HTML build remains supported.
+
+The live dashboard uses `#dashboard` and its `navigation`, `manual`, `sensors`, `cameras`, `docking`, `diagnostics` and `settings` subroutes. The connection drawer retains the local endpoint and namespace fields and the fixed authenticated remote endpoint. The dashboard keeps its software E-stop available in all subsections; safety feedback is received from the existing centralized controller. Navigation and docking action completion is displayed from correlated rosbridge action results.
+
+### Live cameras
+
+Open `#dashboard/cameras` after connecting to ROS. Choose a single live stream or the multi-camera grid. Available sources are `/camera/center/image_raw`, `/camera/left/image_raw`, `/camera/right/image_raw`, `/camera/depth/image_raw`, `/ir_sensor/image_raw` and `/perception/aruco/debug_image`. The docking workspace displays the center camera and optional ArUco debug stream. The sensor workspace displays the IR view, LiDAR and measured odometry/IMU values. The bridge allowlist includes these image and IMU topics. Camera subscriptions are limited to the current workspace and throttled to reduce raw image traffic.
+
+Run the relevant ROS bringup preset with `web_control:=true`. For optional stereo depth, include `stereo_depth:=true`. The center camera and stereo/IR publishers originate in Gazebo in the current simulated setup. The website displays waiting, unavailable, stale or disconnected states when a stream is missing, and reports actual received frame resolution and rate. Charging/contact confirmation and additional MuJoCo environments require backend support.
+
+See [the redesign checklist](REDESIGN_CHECKLIST.md) for implementation and validation status.

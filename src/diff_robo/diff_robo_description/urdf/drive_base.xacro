@@ -1,0 +1,186 @@
+<?xml version="1.0"?>
+<robot xmlns:xacro="http://www.ros.org/wiki/xacro">
+  <xacro:macro name="drive_base" params="ns_prefix:='' tf_prefix:=''">
+    <link name="base_footprint"/>
+
+    <joint name="base_joint" type="fixed">
+      <parent link="base_footprint"/>
+      <child link="base_link"/>
+      <origin xyz="0 0 0.030" rpy="0 0 0"/>
+    </joint>
+
+    <link name="base_link"/>
+
+    <link name="chassis_link">
+      <inertial>
+        <origin xyz="-0.0013223295250906035 -4.831346096173489e-6 0.020017465893086502" rpy="0 0 0"/>
+        <mass value="2.2821437824636597"/>
+        <inertia ixx="0.0072640778948353" ixy="1.273443996509791e-6" ixz="3.1597697988328725e-5"
+                 iyy="0.009757931140370739" iyz="1.1483693187696446e-7" izz="0.016236081192034058"/>
+      </inertial>
+      <visual>
+        <origin xyz="0 0 0" rpy="0 0 0"/>
+        <geometry><mesh filename="package://diff_robo_description/meshes/robo_urdf-chassis_link.stl"/></geometry>
+        <material name="chassis_charcoal">
+          <color rgba="0.22745098173618317 0.250980406999588 0.29019609093666077 1.0"/>
+        </material>
+      </visual>
+      <collision>
+        <origin xyz="0 0 0" rpy="0 0 0"/>
+        <geometry><mesh filename="package://diff_robo_description/meshes/robo_urdf-chassis_link.stl"/></geometry>
+      </collision>
+    </link>
+
+    <joint name="chassis_joint" type="fixed">
+      <parent link="base_link"/>
+      <child link="chassis_link"/>
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+    </joint>
+
+    <link name="left_wheel_link">
+      <inertial>
+        <origin xyz="0 0 0" rpy="0 0 0"/>
+        <mass value="0.10890875803644871"/>
+        <inertia ixx="3.570562287562676e-5" ixy="0" ixz="0"
+                 iyy="3.570562287562675e-5" iyz="0" izz="6.00665834557901e-5"/>
+      </inertial>
+      <visual>
+        <origin xyz="0.003 6.5152783575474106e-6 -0.1035" rpy="1.5707963267948966 0 -1.5707963267948966"/>
+        <geometry><mesh filename="package://diff_robo_description/meshes/robo_urdf-left_wheel_link.stl"/></geometry>
+        <material name="wheel_black">
+          <color rgba="0.102 0.110 0.118 1.0"/>
+        </material>
+      </visual>
+      <collision>
+        <origin xyz="0 0 0" rpy="0 0 0"/>
+        <geometry><cylinder radius="0.033" length="0.006"/></geometry>
+      </collision>
+    </link>
+
+    <joint name="left_wheel_joint" type="continuous">
+      <parent link="chassis_link"/>
+      <child link="left_wheel_link"/>
+      <origin xyz="6.5152783575474106e-6 0.1035 0.003" rpy="0 1.5707963267948966 1.5707963267948966"/>
+      <axis xyz="0 0 1"/>
+      <limit effort="1000" velocity="10"/>
+    </joint>
+
+    <link name="right_wheel_link">
+      <inertial>
+        <origin xyz="0 0 0" rpy="0 0 0"/>
+        <mass value="0.10890875803644871"/>
+        <inertia ixx="3.570562287562676e-5" ixy="0" ixz="0"
+                 iyy="3.570562287562675e-5" iyz="0" izz="6.00665834557901e-5"/>
+      </inertial>
+      <visual>
+        <origin xyz="0.003 6.5152783575474106e-6 -0.1035" rpy="1.5707963267948966 0 -1.5707963267948966"/>
+        <geometry><mesh filename="package://diff_robo_description/meshes/robo_urdf-left_wheel_link.stl"/></geometry>
+        <material name="wheel_black">
+          <color rgba="0.102 0.110 0.118 1.0"/>
+        </material>
+      </visual>
+      <collision>
+        <origin xyz="0 0 0" rpy="0 0 0"/>
+        <geometry><cylinder radius="0.033" length="0.006"/></geometry>
+      </collision>
+    </link>
+
+    <joint name="right_wheel_joint" type="continuous">
+      <parent link="chassis_link"/>
+      <child link="right_wheel_link"/>
+      <origin xyz="6.5152783575474106e-6 -0.1035 0.003" rpy="0 1.5707963267948966 1.5707963267948966"/>
+      <axis xyz="0 0 1"/>
+      <limit effort="1000" velocity="10"/>
+    </joint>
+
+    <link name="front_caster_link">
+      <inertial>
+        <origin xyz="0.1035 0 -0.018" rpy="0 0 0"/>
+        <mass value="0.007192110893716184"/>
+        <inertia ixx="3.480981672558633e-7" ixy="0" ixz="0"
+                 iyy="3.480981672558632e-7" iyz="0" izz="3.4809816725586326e-7"/>
+      </inertial>
+      <visual>
+        <origin xyz="0 0 0" rpy="0 0 0"/>
+        <geometry><mesh filename="package://diff_robo_description/meshes/robo_urdf-front_caster_link.stl"/></geometry>
+        <material name="caster_steel">
+          <color rgba="0.549 0.580 0.620 1.0"/>
+        </material>
+      </visual>
+      <collision>
+        <origin xyz="0.1035 0 -0.0188" rpy="0 0 0"/>
+        <geometry><sphere radius="0.011"/></geometry>
+      </collision>
+    </link>
+
+    <joint name="front_caster_joint" type="fixed">
+      <parent link="chassis_link"/>
+      <child link="front_caster_link"/>
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+    </joint>
+
+    <link name="rear_caster_link">
+      <inertial>
+        <origin xyz="0.1035 0 -0.018" rpy="0 0 0"/>
+        <mass value="0.007192110893716184"/>
+        <inertia ixx="3.480981672558633e-7" ixy="0" ixz="0"
+                 iyy="3.480981672558632e-7" iyz="0" izz="3.4809816725586326e-7"/>
+      </inertial>
+      <visual>
+        <origin xyz="0 0 0" rpy="0 0 0"/>
+        <geometry><mesh filename="package://diff_robo_description/meshes/robo_urdf-front_caster_link.stl"/></geometry>
+        <material name="caster_steel">
+          <color rgba="0.549 0.580 0.620 1.0"/>
+        </material>
+      </visual>
+      <collision>
+        <origin xyz="0.1035 0 -0.0188" rpy="0 0 0"/>
+        <geometry><sphere radius="0.011"/></geometry>
+      </collision>
+    </link>
+
+    <joint name="rear_caster_joint" type="fixed">
+      <parent link="chassis_link"/>
+      <child link="rear_caster_link"/>
+      <origin xyz="-0.207 0 0" rpy="0 0 0"/>
+    </joint>
+
+    <gazebo reference="left_wheel_link">
+      <mu1>10.0</mu1>
+      <mu2>10.0</mu2>
+      <kp>1000000.0</kp>
+      <kd>100.0</kd>
+    </gazebo>
+    <gazebo reference="right_wheel_link">
+      <mu1>10.0</mu1>
+      <mu2>10.0</mu2>
+      <kp>1000000.0</kp>
+      <kd>100.0</kd>
+    </gazebo>
+    <gazebo reference="front_caster_link">
+      <mu1>0.0</mu1>
+      <mu2>0.0</mu2>
+    </gazebo>
+    <gazebo reference="rear_caster_link">
+      <mu1>0.0</mu1>
+      <mu2>0.0</mu2>
+    </gazebo>
+
+    <gazebo>
+      <plugin filename="gz-sim-diff-drive-system" name="gz::sim::systems::DiffDrive">
+        <left_joint>left_wheel_joint</left_joint>
+        <right_joint>right_wheel_joint</right_joint>
+        <wheel_radius>0.033</wheel_radius>
+        <wheel_separation>0.207</wheel_separation>
+        <odom_publish_frequency>30</odom_publish_frequency>
+        <max_linear_acceleration>1.0</max_linear_acceleration>
+        <max_angular_acceleration>2.0</max_angular_acceleration>
+        <topic>${ns_prefix}/cmd_vel</topic>
+        <odom_topic>${ns_prefix}/odom</odom_topic>
+        <tf_topic>${ns_prefix}/tf</tf_topic>
+        <frame_id>${tf_prefix}odom</frame_id>
+        <child_frame_id>${tf_prefix}base_footprint</child_frame_id>
+      </plugin>
+    </gazebo>
+  </xacro:macro>
+</robot>

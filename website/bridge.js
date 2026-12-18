@@ -89,8 +89,8 @@ export function createBridge(setMode, receive, subscribe) {
       if (socket !== ws) return
       try {
         const frame = JSON.parse(event.data)
-        if (frame.op === 'status' && frame.level === 'error') return close('Bridge error: ' + frame.msg)
         if (frame.op === 'publish') receive(frame.topic, frame.msg)
+        else if (['action_result','action_feedback','service_response','status'].includes(frame.op)) receive(null, frame)
       } catch {
         close('Invalid bridge message. Check the server address.')
       }

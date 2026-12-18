@@ -10,14 +10,15 @@ from launch.substitutions import LaunchConfiguration
 
 def generate_launch_description():
     gz_share = Path(get_package_share_directory('robo_gazebo'))
-    desc_share = Path(get_package_share_directory('robo_description'))
-    ctrl_share = Path(get_package_share_directory('robo_control'))
-    loc_share = Path(get_package_share_directory('robo_localization'))
-    map_share = Path(get_package_share_directory('robo_mapping'))
-    nav_share = Path(get_package_share_directory('robo_navigation'))
-    perc_share = Path(get_package_share_directory('robo_perception'))
-    teleop_share = Path(get_package_share_directory('robo_teleop'))
-    web_share = Path(get_package_share_directory('robo_web_bridge'))
+    desc_share = Path(get_package_share_directory('diff_robo_description'))
+    ctrl_share = Path(get_package_share_directory('diff_robo_control'))
+    loc_share = Path(get_package_share_directory('diff_robo_localization'))
+    map_share = Path(get_package_share_directory('diff_robo_mapping'))
+    nav_share = Path(get_package_share_directory('diff_robo_navigation'))
+    dock_share = Path(get_package_share_directory('diff_robo_docking'))
+    perc_share = Path(get_package_share_directory('diff_robo_perception'))
+    teleop_share = Path(get_package_share_directory('diff_robo_teleop'))
+    web_share = Path(get_package_share_directory('diff_robo_web_bridge'))
 
     gazebo_launch = str(gz_share / 'launch' / 'gazebo.launch.py')
     display_launch = str(desc_share / 'launch' / 'display.launch.py')
@@ -25,6 +26,7 @@ def generate_launch_description():
     localization_launch = str(loc_share / 'launch' / 'localization.launch.py')
     mapping_launch = str(map_share / 'launch' / 'mapping.launch.py')
     navigation_launch = str(nav_share / 'launch' / 'navigation.launch.py')
+    docking_launch = str(dock_share / 'launch' / 'docking.launch.py')
     perception_launch = str(perc_share / 'launch' / 'perception.launch.py')
     teleop_launch = str(teleop_share / 'launch' / 'teach_pendant.launch.py')
     web_control_launch = str(web_share / 'launch' / 'web_control.launch.py')
@@ -41,6 +43,7 @@ def generate_launch_description():
         stereo_depth = IfCondition(LaunchConfiguration('stereo_depth')).evaluate(context)
         mapping = IfCondition(LaunchConfiguration('mapping')).evaluate(context)
         navigation = IfCondition(LaunchConfiguration('navigation')).evaluate(context)
+        docking = IfCondition(LaunchConfiguration('docking')).evaluate(context)
         localization = IfCondition(LaunchConfiguration('localization')).evaluate(context)
         headless = IfCondition(LaunchConfiguration('headless')).evaluate(context)
 
@@ -63,6 +66,7 @@ def generate_launch_description():
                 control = True
                 localization = True
                 navigation = True
+                docking = True
                 if not headless:
                     rviz = True
             elif mode == 'slam_nav':
@@ -71,6 +75,7 @@ def generate_launch_description():
                 localization = True
                 mapping = True
                 navigation = True
+                docking = True
                 if not headless:
                     rviz = True
             elif mode == 'visualization':
@@ -90,12 +95,13 @@ def generate_launch_description():
         world_stem = Path(world_path).stem
         map_arg = LaunchConfiguration('map').perform(context).strip()
         if map_arg in ('', 'auto'):
-            candidate = map_share / 'maps' / f'{world_stem}.yaml'
-            map_file = str(candidate if candidate.is_file() else (map_share / 'maps' / 'room.yaml'))
+            map_file = str(map_share / 'maps' / f'{world_stem}.yaml')
         else:
             map_file = map_arg
         if navigation and not mapping and not Path(map_file).is_file():
-            raise RuntimeError(f'Navigation requires an existing map YAML file, not found: {map_file}')
+            raise RuntimeError(
+                f'Navigation requires an existing map YAML file for world "{world_stem}", not found: {map_file}'
+            )
 
         if sim and state_pub_gui:
             actions.append(LogInfo(msg='[robo_bringup] Ignoring state_publisher_gui:=true while sim:=true (Gazebo publishes joint_states).'))
@@ -111,6 +117,13 @@ def generate_launch_description():
                     'bridge_clock': LaunchConfiguration('bridge_clock'),
                     'publish_odom_tf': 'false' if localization else 'true',
                     'robot_namespace': ns,
+                    'robot_name': LaunchConfiguration('robot_name'),
+                    'robot_type': LaunchConfiguration('robot_type'),
+                    'enable_top_plate': LaunchConfiguration('enable_top_plate'),
+                    'enable_ir_module': LaunchConfiguration('enable_ir_module'),
+                    'enable_lidar': LaunchConfiguration('enable_lidar'),
+                    'enable_stereo_camera': LaunchConfiguration('enable_stereo_camera'),
+                    'enable_imu': LaunchConfiguration('enable_imu'),
                     'spawn_x': LaunchConfiguration('spawn_x'),
                     'spawn_y': LaunchConfiguration('spawn_y'),
                     'spawn_z': LaunchConfiguration('spawn_z'),
@@ -170,6 +183,15 @@ def generate_launch_description():
                 }.items(),
             ))
 
+        if docking:
+            actions.append(IncludeLaunchDescription(
+                PythonLaunchDescriptionSource(docking_launch),
+                launch_arguments={
+                    'robot_namespace': ns,
+                    'use_sim_time': use_sim_time,
+                }.items(),
+            ))
+
         if teach_pendant:
             actions.append(IncludeLaunchDescription(
                 PythonLaunchDescriptionSource(teleop_launch),
@@ -196,6 +218,12 @@ def generate_launch_description():
                     'use_sim_time': use_sim_time,
                     'rviz_config': rviz_cfg,
                     'robot_namespace': ns,
+                    'robot_type': LaunchConfiguration('robot_type'),
+                    'enable_top_plate': LaunchConfiguration('enable_top_plate'),
+                    'enable_ir_module': LaunchConfiguration('enable_ir_module'),
+                    'enable_lidar': LaunchConfiguration('enable_lidar'),
+                    'enable_stereo_camera': LaunchConfiguration('enable_stereo_camera'),
+                    'enable_imu': LaunchConfiguration('enable_imu'),
                 }.items(),
             ))
 
@@ -227,11 +255,19 @@ def generate_launch_description():
         DeclareLaunchArgument('mapping', default_value='false'),
         DeclareLaunchArgument('auto_save_map', default_value='auto', description='Periodically save updated SLAM map (auto enables for mode:=slam_nav)'),
         DeclareLaunchArgument('navigation', default_value='false'),
+        DeclareLaunchArgument('docking', default_value='false'),
         DeclareLaunchArgument('map', default_value='auto', description='Map YAML path or "auto" to match world name'),
         DeclareLaunchArgument('world', default_value=str(gz_share / 'worlds' / 'room.sdf')),
         DeclareLaunchArgument('start_gazebo', default_value='true'),
         DeclareLaunchArgument('bridge_clock', default_value='true'),
         DeclareLaunchArgument('robot_namespace', default_value=''),
+        DeclareLaunchArgument('robot_name', default_value='diff_robo'),
+        DeclareLaunchArgument('robot_type', default_value='diff_robo'),
+        DeclareLaunchArgument('enable_top_plate', default_value='true'),
+        DeclareLaunchArgument('enable_ir_module', default_value='true'),
+        DeclareLaunchArgument('enable_lidar', default_value='true'),
+        DeclareLaunchArgument('enable_stereo_camera', default_value='true'),
+        DeclareLaunchArgument('enable_imu', default_value='true'),
         DeclareLaunchArgument('spawn_x', default_value='-1.5'),
         DeclareLaunchArgument('spawn_y', default_value='0.4'),
         DeclareLaunchArgument('spawn_z', default_value='0.012'),

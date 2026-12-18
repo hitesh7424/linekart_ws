@@ -1,0 +1,10 @@
+# Default module/attachment configuration for diff_robo in diff_robo_description.
+# Future robot types: diff_robo | mecc_robo | arm_robo
+robot_name: diff_robo
+robot_type: diff_robo
+attachments:
+  enable_top_plate: true
+  enable_ir_module: true
+  enable_lidar: true
+  enable_stereo_camera: true
+  enable_imu: true

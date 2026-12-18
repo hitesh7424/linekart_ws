@@ -246,3 +246,116 @@
   display: flex;
   gap: 8px;
 }
+
+/* Full-screen control application; safety and connection state remain in view. */
+#dashboard {width:100%;max-width:none;margin:0;padding:0;--control-panel:var(--elevated);--stop-color:var(--elevated);}
+#dashboard-content {height:calc(100dvh - var(--head));display:grid;grid-template-rows:auto minmax(0,1fr) auto;overflow:hidden;}
+.operation-header {display:flex;flex-wrap:wrap;align-items:center;gap:12px;padding:10px 16px;border-bottom:1px solid var(--edge);background:var(--sidebar);z-index:8;}
+.operation-header>div:first-child{display:flex;align-items:center;gap:8px;}
+.operation-header .runtime-badge{border-radius:4px;background:var(--elevated);color:var(--info);white-space:nowrap;}
+.operation-status{display:flex;align-items:center;gap:10px;flex:1;font-size:12px;color:var(--sub);}
+#control-mode{padding:6px 8px;background:var(--elevated);border:1px solid var(--edge);border-radius:4px;color:var(--text);font:12px Plex;}
+#dashboard[data-mode=live] #bridge-status{color:var(--accent);}
+#dashboard[data-mode=connecting] #bridge-status{color:var(--info);}
+#control-mode[data-state=AUTONOMOUS]{color:var(--accent);}
+#control-mode[data-state=MANUAL]{color:var(--info);}
+#control-mode[data-state=FAULT]{color:var(--warning);}
+#control-mode[data-state=ESTOP]{background:var(--emergency);color:#090b0d;}
+#dashboard .estop-btn{background:var(--emergency)!important;color:#090b0d!important;border:1px solid var(--emergency);border-radius:5px;font-weight:800;white-space:nowrap;}
+#dashboard #stop{background:var(--elevated);color:var(--text);border:1px solid var(--sub);}
+.dashboard-body{display:grid;grid-template-columns:200px minmax(0,1fr);min-height:0;}
+#dashboard-sidebar{background:var(--sidebar);border-right:1px solid var(--edge);position:relative;padding:12px;overflow:auto;}
+#dashboard-sidebar nav{position:static;transform:none;display:grid;gap:3px;height:auto;margin-top:16px;}
+#dashboard-sidebar nav a{display:block;padding:11px 9px;border-radius:5px;white-space:normal;font-size:13px;}
+#dashboard-sidebar nav a[aria-current]{background:var(--elevated);color:var(--accent);border-left:2px solid var(--accent);}
+#dashboard-sidebar nav a:after{display:none;}
+#dashboard-content.sidebar-collapsed .dashboard-body{grid-template-columns:52px minmax(0,1fr);}
+#dashboard-content.sidebar-collapsed #dashboard-sidebar{padding:5px;}
+#dashboard-content.sidebar-collapsed #dashboard-sidebar nav{display:none;}
+.dashboard-workspace{display:flex;flex-direction:column;gap:10px;padding:12px;min-height:0;overflow:auto;}
+.dashboard-section-heading{display:flex;align-items:center;justify-content:space-between;min-height:30px;}
+#dashboard .dashboard-section-heading h1{font:600 23px Space;letter-spacing:-.04em;}
+#dashboard-content #account-bar{margin:0;justify-content:flex-end;}
+#dashboard .dash-grid{flex:1;display:grid;grid-template-columns:minmax(0,1fr) 280px;gap:10px;align-items:start;min-height:0;}
+#dashboard .dash-grid>section{display:none;padding:14px;border-radius:6px;min-width:0;}
+#dashboard .dash-grid h2{font:600 16px Inter;}
+#dashboard .dash-grid .robot-heading{flex-wrap:wrap;}
+#dashboard-content:is([data-section=overview],[data-section=navigation]) #nav-card,#dashboard-content:is([data-section=overview],[data-section=navigation],[data-section=manual],[data-section=sensors]) #telemetry-card,#dashboard-content:is([data-section=manual],[data-section=sensors]) #scan-card,#dashboard-content[data-section=manual] #drive-card,#dashboard-content:is([data-section=cameras],[data-section=docking]) #dock-card,#dashboard-content[data-section=diagnostics] #diagnostics-card{display:block;}
+#dashboard-content[data-section=manual] #telemetry-card{grid-column:1/-1;}
+#dashboard-content:is([data-section=cameras],[data-section=docking],[data-section=diagnostics]) .dash-grid{grid-template-columns:1fr;}
+#dashboard-content[data-section=docking] #dock-card{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:12px;}
+#dock-card .nav-header{display:flex;justify-content:space-between;align-items:center;grid-column:1/-1;}
+#dashboard-content[data-section=cameras] #docking-controls,#dashboard-content[data-section=docking] .camera-toolbar,#dashboard-content[data-section=docking] figure:not([data-camera=center]):not([data-camera=aruco]){display:none;}
+#dashboard-content[data-section=docking] .camera-grid{grid-template-columns:1fr;}
+#dashboard-content[data-section=docking] #dock-sequence{font-size:13px;line-height:2;color:var(--sub);}
+#dock-sequence li.active{color:var(--accent);font-weight:600;}
+#dock-sequence li.complete{color:var(--text);}
+#dashboard .dash-top{background:var(--solid);border:1px solid var(--edge);border-radius:6px;padding:14px;gap:12px;}
+#bridge-form{gap:8px;}
+#dashboard .drive-footer{padding:8px 16px;border-top:1px solid var(--edge);margin:0;background:var(--sidebar);font-size:12px;min-height:38px;}
+#dashboard .drive-footer>.link{margin:0;}
+#nav-card{height:100%;display:flex;flex-direction:column;}
+#dashboard-content:is([data-section=overview],[data-section=navigation]) #nav-card{display:flex;min-height:430px;}
+.map-toolbar,.camera-toolbar{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin:10px 0;}
+#dashboard .map-toolbar button,#dashboard .camera-toolbar button{min-height:32px;padding:0 9px;}
+.map-toolbar button[aria-pressed=true],.camera-toolbar button[aria-pressed=true]{border-color:var(--accent);color:var(--accent);}
+.map-toolbar details{position:relative;font-size:12px;color:var(--sub);}
+.map-toolbar summary{cursor:pointer;padding:8px;}
+.map-toolbar details[open]{background:var(--elevated);padding:4px;}
+.map-toolbar label{display:block;padding:4px;white-space:nowrap;}
+.map-toolbar input{width:auto;}
+.map-viewport{flex:1;min-height:290px;position:relative;background:var(--bg);overflow:hidden;border:1px solid var(--edge);border-radius:4px;}
+#nav-map{position:absolute;inset:0;width:100%;height:100%;max-width:none;margin:0;border:0;border-radius:0;aspect-ratio:auto;touch-action:none;}
+#nav-card.map-expanded{position:fixed;inset:calc(var(--head) + 86px) 0 36px;z-index:7;background:var(--solid);height:auto;}
+.goal-inputs{display:flex;flex-wrap:wrap;gap:6px;align-items:end;}
+.goal-inputs label{display:grid;gap:4px;font-size:11px;color:var(--sub);}
+.goal-inputs input{width:78px;}
+.robot-metrics{grid-template-columns:1fr;gap:0;margin-top:8px;}
+.robot-metrics div{border-radius:0;background:none;border-bottom:1px solid var(--edge);padding:9px 0;display:flex;justify-content:space-between;align-items:baseline;gap:10px;}
+.robot-metrics span{margin:0;}
+.robot-metrics output{text-align:right;font:12px Plex;overflow-wrap:anywhere;}
+#scan-map{height:min(48vh,480px);max-height:none;border-radius:4px;}
+.camera-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;}
+.camera-grid.single{grid-template-columns:1fr;}
+.camera-grid figure{margin:0;background:var(--bg);border:1px solid var(--edge);border-radius:5px;overflow:hidden;min-width:0;}
+.camera-grid figcaption{display:flex;justify-content:space-between;gap:8px;font-size:12px;padding:9px;}
+.camera-grid output{font:11px Plex;color:var(--sub);}
+.camera-grid canvas{display:block;width:100%;height:auto;object-fit:contain;aspect-ratio:16/9;background:#090b0d;}
+.camera-grid [data-camera=ir] canvas{image-rendering:pixelated;aspect-ratio:2;}
+.camera-grid figure[data-stream-state=stale] canvas{opacity:.45;}
+.camera-grid figure[data-stream-state=stale] output{color:var(--warning);}
+#docking-controls .nav-controls-row{align-items:flex-start;margin-bottom:8px;}
+#docking-controls .nav-controls-row span{font-size:12px;color:var(--sub);}
+#event-log{font:12px Plex;padding-left:18px;line-height:1.7;}
+#diagnostics-card dl{max-width:760px;}
+@media(max-width:1050px){.dashboard-body{grid-template-columns:160px minmax(0,1fr);}#dashboard .dash-grid{grid-template-columns:minmax(0,1fr) 230px;}#dashboard-content[data-section=docking] #dock-card{grid-template-columns:1fr;}#dashboard-content[data-section=docking] .camera-grid{grid-template-columns:1fr 1fr;}}
+@media(max-width:800px){
+ #dashboard-content{height:calc(100dvh - var(--head));grid-template-rows:auto minmax(0,1fr) auto;}
+ .operation-header{gap:6px;padding:6px 10px;}.operation-header>div:first-child{display:none;}.operation-status{min-width:0;flex-wrap:wrap;gap:5px;font-size:11px;}.operation-header #connection-toggle{min-height:36px;font-size:11px;padding:0 8px;}.operation-header .safety-actions{margin-left:auto;}.operation-header .estop-btn{font-size:11px;padding:0 8px;min-height:44px;}.operation-header #estop-reset-btn{font-size:10px;padding:0 6px;}
+ .dashboard-body,#dashboard-content.sidebar-collapsed .dashboard-body{display:flex;flex-direction:column-reverse;min-height:0;}.dashboard-workspace{flex:1;padding:8px;}.dashboard-body #dashboard-sidebar{flex:none;border:0;border-top:1px solid var(--edge);padding:4px;overflow-x:auto;}#dashboard-sidebar #dashboard-collapse{display:none;}#dashboard-sidebar nav,#dashboard-content.sidebar-collapsed #dashboard-sidebar nav{display:flex;margin:0;gap:2px;overflow-x:auto;}#dashboard-sidebar nav a{white-space:nowrap;padding:12px 9px;font-size:12px;min-height:44px;}
+ #dashboard .dash-grid{display:grid;grid-template-columns:minmax(0,1fr);height:auto;flex:none;}#dashboard-content:is([data-section=overview],[data-section=navigation]) #nav-card{height:clamp(430px,65dvh,620px);min-height:0;}.map-viewport{min-height:220px;}#dashboard .dash-grid>section{padding:10px;}.camera-grid{grid-template-columns:1fr;}#dashboard-content[data-section=docking] .camera-grid{grid-template-columns:1fr;}.robot-metrics{grid-template-columns:1fr 1fr;gap:8px;}.robot-metrics div{flex-direction:column;}.robot-metrics output{text-align:left;}.nav-controls-row{align-items:flex-start;}.drive-footer{overflow:hidden;white-space:nowrap;}#dashboard .drive-footer{font-size:10px;padding:6px 10px;}.drive-footer a{display:none;}#nav-card.map-expanded{inset:calc(var(--head) + 115px) 0 80px;}
+ #dashboard #pad button{min-height:62px;}#dashboard button{min-height:44px;}
+}
+#dashboard-content[data-section=sensors] #dock-card{display:block;grid-column:1/-1;}
+#dashboard-content[data-section=sensors] #dock-card .camera-toolbar,#dashboard-content[data-section=sensors] #docking-controls,#dashboard-content[data-section=sensors] figure:not([data-camera=ir]){display:none;}
+#dashboard-content[data-section=sensors] .camera-grid{grid-template-columns:minmax(0,400px);}
+#dashboard-content:is([data-section=sensors],[data-section=cameras]) #dock-state{display:none;}
+#dashboard .camera-grid figcaption button{min-height:26px;padding:0 6px;font-size:11px;}
+#dashboard-content[data-section=docking] .camera-grid figcaption button{display:none;}
+.camera-grid [data-camera=depth]::after{content:'Depth colour scale: 0–8 m · invalid pixels black';display:block;font:11px Plex;color:var(--sub);padding:8px;}
+#map-empty{position:absolute;inset:0;z-index:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;padding:24px;text-align:center;color:var(--sub);pointer-events:none;}
+#map-empty strong{font:600 17px Inter;color:var(--text);}
+#map-empty span{font-size:13px;max-width:260px;}
+.camera-grid figure{position:relative;}
+.camera-grid figure:not([data-stream-message=''])::before{content:attr(data-stream-message);position:absolute;inset:40px 0 0;display:grid;place-items:center;font-size:13px;color:var(--sub);pointer-events:none;}
+#mobile-dashboard-more{display:none;}
+@media(max-width:800px){
+ #dashboard-sidebar{overflow:visible!important;}
+ #dashboard-sidebar nav{display:grid!important;grid-template-columns:repeat(4,1fr);overflow:visible!important;gap:5px;}
+ #dashboard-sidebar nav a{display:none;text-align:center;align-self:center;padding-inline:4px;}
+ #dashboard-sidebar nav a:is([data-section-link=navigation],[data-section-link=manual],[data-section-link=cameras]){display:block;}
+ #dashboard-sidebar nav a[data-section-link=manual]{font-size:11px;}
+ #dashboard #mobile-dashboard-more{display:block;font-size:12px;min-width:0;padding:0 4px;}
+ #dashboard-sidebar.mobile-more-open nav a:not([data-section-link=navigation]):not([data-section-link=manual]):not([data-section-link=cameras]){display:block;grid-column:span 2;background:var(--elevated);}
+ #dashboard-sidebar.mobile-more-open nav{background:var(--sidebar);}
+}

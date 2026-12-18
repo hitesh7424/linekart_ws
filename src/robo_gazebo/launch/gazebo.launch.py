@@ -14,7 +14,7 @@ from launch_ros.parameter_descriptions import ParameterValue
 
 def generate_launch_description():
     pkg_share = Path(get_package_share_directory('robo_gazebo'))
-    desc_share = Path(get_package_share_directory('robo_description'))
+    desc_share = Path(get_package_share_directory('diff_robo_description'))
     for variable in ('GZ_SIM_RESOURCE_PATH', 'SDF_PATH'):
         paths = os.environ.get(variable, '').split(os.pathsep)
         for entry in (str(pkg_share / 'models'), str(pkg_share.parent), str(desc_share.parent)):
@@ -42,10 +42,25 @@ def generate_launch_description():
         ns = LaunchConfiguration('robot_namespace').perform(context).strip('/')
         ns_prefix = f'/{ns}' if ns else ''
         tf_prefix = f'{ns}/' if ns else ''
-        entity_name = ns or 'robo'
+        entity_name = ns or LaunchConfiguration('robot_name').perform(context).strip() or 'diff_robo'
+
+        en_top = IfCondition(LaunchConfiguration('enable_top_plate')).evaluate(context)
+        en_ir = IfCondition(LaunchConfiguration('enable_ir_module')).evaluate(context)
+        en_lidar = IfCondition(LaunchConfiguration('enable_lidar')).evaluate(context)
+        en_cam = IfCondition(LaunchConfiguration('enable_stereo_camera')).evaluate(context)
+        en_imu = IfCondition(LaunchConfiguration('enable_imu')).evaluate(context)
 
         robot_description = ParameterValue(
-            Command(['xacro ', urdf_path, ' robot_namespace:=', ns]),
+            Command([
+                'xacro ', urdf_path,
+                ' robot_namespace:=', ns,
+                ' robot_type:=', LaunchConfiguration('robot_type').perform(context),
+                ' enable_top_plate:=', 'true' if en_top else 'false',
+                ' enable_ir_module:=', 'true' if en_ir else 'false',
+                ' enable_lidar:=', 'true' if en_lidar else 'false',
+                ' enable_stereo_camera:=', 'true' if en_cam else 'false',
+                ' enable_imu:=', 'true' if en_imu else 'false',
+            ]),
             value_type=str,
         )
 
@@ -54,21 +69,32 @@ def generate_launch_description():
             f'{ns_prefix}/cmd_vel@geometry_msgs/msg/Twist]gz.msgs.Twist',
             f'{ns_prefix}/odom@nav_msgs/msg/Odometry[gz.msgs.Odometry',
             f'{ns_prefix}/joint_states@sensor_msgs/msg/JointState[gz.msgs.Model',
-            f'{ns_prefix}/top_plate/position@std_msgs/msg/Float64]gz.msgs.Double',
-            f'{ns_prefix}/scan@sensor_msgs/msg/LaserScan[gz.msgs.LaserScan',
-            f'{ns_prefix}/ir_sensor/image_raw@sensor_msgs/msg/Image[gz.msgs.Image',
-            f'{ns_prefix}/ir_sensor/camera_info@sensor_msgs/msg/CameraInfo[gz.msgs.CameraInfo',
-            f'{ns_prefix}/camera/left/image_raw@sensor_msgs/msg/Image[gz.msgs.Image',
-            f'{ns_prefix}/camera/left/camera_info@sensor_msgs/msg/CameraInfo[gz.msgs.CameraInfo',
-            f'{ns_prefix}/camera/right/image_raw@sensor_msgs/msg/Image[gz.msgs.Image',
-            f'{ns_prefix}/camera/right/camera_info@sensor_msgs/msg/CameraInfo[gz.msgs.CameraInfo',
-            f'{ns_prefix}/camera/center/image_raw@sensor_msgs/msg/Image[gz.msgs.Image',
-            f'{ns_prefix}/camera/center/camera_info@sensor_msgs/msg/CameraInfo[gz.msgs.CameraInfo',
-            f'{ns_prefix}/camera/depth/image_raw@sensor_msgs/msg/Image[gz.msgs.Image',
-            f'{ns_prefix}/camera/depth/camera_info@sensor_msgs/msg/CameraInfo[gz.msgs.CameraInfo',
-            f'{ns_prefix}/imu/data@sensor_msgs/msg/Imu[gz.msgs.IMU',
-            f'{ns_prefix}/imu/mag@sensor_msgs/msg/MagneticField[gz.msgs.Magnetometer',
         ]
+        if en_top:
+            bridge_args.append(f'{ns_prefix}/top_plate/position@std_msgs/msg/Float64]gz.msgs.Double')
+        if en_lidar:
+            bridge_args.append(f'{ns_prefix}/scan@sensor_msgs/msg/LaserScan[gz.msgs.LaserScan')
+        if en_ir:
+            bridge_args.extend([
+                f'{ns_prefix}/ir_sensor/image_raw@sensor_msgs/msg/Image[gz.msgs.Image',
+                f'{ns_prefix}/ir_sensor/camera_info@sensor_msgs/msg/CameraInfo[gz.msgs.CameraInfo',
+            ])
+        if en_cam:
+            bridge_args.extend([
+                f'{ns_prefix}/camera/left/image_raw@sensor_msgs/msg/Image[gz.msgs.Image',
+                f'{ns_prefix}/camera/left/camera_info@sensor_msgs/msg/CameraInfo[gz.msgs.CameraInfo',
+                f'{ns_prefix}/camera/right/image_raw@sensor_msgs/msg/Image[gz.msgs.Image',
+                f'{ns_prefix}/camera/right/camera_info@sensor_msgs/msg/CameraInfo[gz.msgs.CameraInfo',
+                f'{ns_prefix}/camera/center/image_raw@sensor_msgs/msg/Image[gz.msgs.Image',
+                f'{ns_prefix}/camera/center/camera_info@sensor_msgs/msg/CameraInfo[gz.msgs.CameraInfo',
+                f'{ns_prefix}/camera/depth/image_raw@sensor_msgs/msg/Image[gz.msgs.Image',
+                f'{ns_prefix}/camera/depth/camera_info@sensor_msgs/msg/CameraInfo[gz.msgs.CameraInfo',
+            ])
+        if en_imu:
+            bridge_args.extend([
+                f'{ns_prefix}/imu/data@sensor_msgs/msg/Imu[gz.msgs.IMU',
+                f'{ns_prefix}/imu/mag@sensor_msgs/msg/MagneticField[gz.msgs.Magnetometer',
+            ])
         if publish_odom_tf:
             bridge_args.append(f'{ns_prefix}/tf@tf2_msgs/msg/TFMessage[gz.msgs.Pose_V')
         bridge_clock = IfCondition(LaunchConfiguration('bridge_clock')).evaluate(context)
@@ -116,6 +142,13 @@ def generate_launch_description():
         DeclareLaunchArgument('bridge_clock', default_value='true'),
         DeclareLaunchArgument('publish_odom_tf', default_value='true'),
         DeclareLaunchArgument('robot_namespace', default_value=''),
+        DeclareLaunchArgument('robot_name', default_value='diff_robo'),
+        DeclareLaunchArgument('robot_type', default_value='diff_robo'),
+        DeclareLaunchArgument('enable_top_plate', default_value='true'),
+        DeclareLaunchArgument('enable_ir_module', default_value='true'),
+        DeclareLaunchArgument('enable_lidar', default_value='true'),
+        DeclareLaunchArgument('enable_stereo_camera', default_value='true'),
+        DeclareLaunchArgument('enable_imu', default_value='true'),
         DeclareLaunchArgument('spawn_x', default_value='0.0'),
         DeclareLaunchArgument('spawn_y', default_value='0.0'),
         DeclareLaunchArgument('spawn_z', default_value='0.002'),

@@ -1,0 +1,127 @@
+<?xml version="1.0"?>
+<robot xmlns:xacro="http://www.ros.org/wiki/xacro">
+  <xacro:macro name="ir_module" params="parent:=chassis_link ns_prefix:='' tf_prefix:=''">
+    <link name="ir_mount_link">
+      <inertial>
+        <origin xyz="0.12063393374122253 -3.4713666681038863e-5 0.008494212985266323" rpy="0 0 0"/>
+        <mass value="0.03132892449342619"/>
+        <inertia ixx="6.786353349658671e-6" ixy="2.3684326218668173e-8" ixz="1.146106896035296e-6"
+                 iyy="1.6875905789813977e-5" iyz="-2.2811629793947086e-9" izz="2.287800974502937e-5"/>
+      </inertial>
+      <visual>
+        <origin xyz="0 0 0" rpy="0 0 0"/>
+        <geometry><mesh filename="package://diff_robo_description/meshes/robo_urdf-ir_mount_link.stl"/></geometry>
+        <material name="mount_orange">
+          <color rgba="0.8784313797950745 0.4274509847164154 0.12156862765550613 1.0"/>
+        </material>
+      </visual>
+      <collision>
+        <origin xyz="0 0 0" rpy="0 0 0"/>
+        <geometry><mesh filename="package://diff_robo_description/meshes/robo_urdf-ir_mount_link.stl"/></geometry>
+      </collision>
+    </link>
+
+    <joint name="ir_mount_joint" type="fixed">
+      <parent link="${parent}"/>
+      <child link="ir_mount_link"/>
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+    </joint>
+
+    <link name="ir_sensor_link">
+      <inertial>
+        <origin xyz="0.139 -8.306932288581126e-5 5.0e-5" rpy="0 0 0"/>
+        <mass value="0.0011764800000142173"/>
+        <inertia ixx="3.1892412001154825e-7" ixy="0" ixz="0"
+                 iyy="6.666720000080653e-9" iyz="0" izz="3.248065200116195e-7"/>
+      </inertial>
+      <visual>
+        <origin xyz="0 0 0" rpy="0 0 0"/>
+        <geometry><mesh filename="package://diff_robo_description/meshes/robo_urdf-ir_sensor_link.stl"/></geometry>
+        <material name="ir_sensor_green">
+          <color rgba="0.11764705926179886 0.5490196347236633 0.3529411852359772 1.0"/>
+        </material>
+      </visual>
+      <collision>
+        <origin xyz="0 0 0" rpy="0 0 0"/>
+        <geometry><mesh filename="package://diff_robo_description/meshes/robo_urdf-ir_sensor_link.stl"/></geometry>
+      </collision>
+    </link>
+
+    <joint name="ir_sensor_joint" type="fixed">
+      <parent link="ir_mount_link"/>
+      <child link="ir_sensor_link"/>
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+    </joint>
+
+    <link name="ir_light_link">
+      <inertial>
+        <origin xyz="0.15175 -8.306932288568915e-5 -0.001075794512958536" rpy="0 0 0"/>
+        <mass value="0.0023492542055131077"/>
+        <inertia ixx="6.704719927236402e-7" ixy="0" ixz="0"
+                 iyy="1.5367984823011577e-8" iyz="0" izz="6.796434519723631e-7"/>
+      </inertial>
+      <visual>
+        <origin xyz="0 0 0" rpy="0 0 0"/>
+        <geometry><mesh filename="package://diff_robo_description/meshes/robo_urdf-ir_light_link.stl"/></geometry>
+        <material name="ir_light_red">
+          <color rgba="0.7215686440467834 0.14509804546833038 0.16470588743686676 1.0"/>
+        </material>
+      </visual>
+      <collision>
+        <origin xyz="0 0 0" rpy="0 0 0"/>
+        <geometry><mesh filename="package://diff_robo_description/meshes/robo_urdf-ir_light_link.stl"/></geometry>
+      </collision>
+    </link>
+
+    <joint name="ir_light_joint" type="fixed">
+      <parent link="ir_mount_link"/>
+      <child link="ir_light_link"/>
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+    </joint>
+
+    <gazebo reference="ir_sensor_link">
+      <sensor name="ir_sensor" type="camera">
+        <pose>0.139 0 -0.001 0 1.57079633 0</pose>
+        <topic>${ns_prefix}/ir_sensor/image_raw</topic>
+        <camera_info_topic>${ns_prefix}/ir_sensor/camera_info</camera_info_topic>
+        <gz_frame_id>${tf_prefix}ir_sensor_link</gz_frame_id>
+        <update_rate>30</update_rate>
+        <always_on>1</always_on>
+        <visualize>true</visualize>
+        <camera>
+          <horizontal_fov>1.57079633</horizontal_fov>
+          <image>
+            <width>64</width>
+            <height>32</height>
+            <format>R8G8B8</format>
+          </image>
+          <clip>
+            <near>0.005</near>
+            <far>0.5</far>
+          </clip>
+        </camera>
+      </sensor>
+    </gazebo>
+
+    <gazebo reference="ir_light_link">
+      <light name="ir_spot_light" type="spot">
+        <pose>0.15175 0 -0.003 0 0 0</pose>
+        <diffuse>1.0 0.35 0.35 1</diffuse>
+        <specular>0.2 0.05 0.05 1</specular>
+        <attenuation>
+          <range>0.6</range>
+          <linear>0.3</linear>
+          <constant>0.1</constant>
+          <quadratic>0.05</quadratic>
+        </attenuation>
+        <direction>0 0 -1</direction>
+        <spot>
+          <inner_angle>1.2</inner_angle>
+          <outer_angle>1.8</outer_angle>
+          <falloff>0.5</falloff>
+        </spot>
+        <cast_shadows>false</cast_shadows>
+      </light>
+    </gazebo>
+  </xacro:macro>
+</robot>

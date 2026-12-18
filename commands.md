@@ -40,6 +40,9 @@ ros2 launch robo_bringup bringup.launch.py mode:=navigation
 ros2 launch robo_bringup bringup.launch.py mode:=slam_nav
 # or with a custom map:
 ros2 launch robo_bringup bringup.launch.py sim:=true navigation:=true rviz:=true map:=/path/to/map.yaml
+# Autonomous docking & undocking (while navigation/slam_nav is running):
+ros2 action send_goal /dock_robot nav2_msgs/action/DockRobot "{use_dock_id: true, dock_id: 'dock_0', navigate_to_staging_pose: true}"
+ros2 action send_goal /undock_robot nav2_msgs/action/UndockRobot "{max_undocking_time: 30.0}"
 ```
 
 ## 4. Visualization-only (URDF + RViz)

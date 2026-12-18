@@ -1,0 +1,8 @@
+line_detector:
+  ros__parameters:
+    image_topic: ir_sensor/image_raw
+    dark_line: true
+    threshold: 95
+    min_line_pixels: 12
+    sensor_height_m: 0.029
+    horizontal_fov_rad: 1.57079633

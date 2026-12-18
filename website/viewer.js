@@ -1,7 +1,7 @@
 import * as T from 'three'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js'
-import { parts, buildPart } from './model.js'
+import { parts, buildPart, cameraSettings } from './model.js'
 
 const $ = (selector) => document.querySelector(selector)
 const canvas = $('#scene'),
@@ -135,7 +135,7 @@ export function createViewer(select) {
   const robot = new T.Group()
   scene.add(robot)
   const ray = new T.Raycaster()
-  const links = parts.map(buildPart)
+  const links = parts.map(part => buildPart(part))
   // Render the same meshes into the component list.
   renderer.setSize(168, 132, false)
   for (const [i, link] of links.entries()) {
@@ -149,7 +149,7 @@ export function createViewer(select) {
     if (parts[i].id === 'left_wheel_link') camera.position.x *= -1
     camera.lookAt(0, 0, 0)
     renderer.render(scene, camera)
-    $('#parts').children[i].querySelector('img').src = canvas.toDataURL()
+    $(`#parts button[data-index="${i}"] img`).src = canvas.toDataURL()
     scene.remove(thumbnail)
   }
   robot.add(...links)
@@ -178,13 +178,39 @@ export function createViewer(select) {
     return line
   })
   const controls = new OrbitControls(camera, canvas)
-  controls.enablePan = false
+  controls.enablePan = true
   controls.enableDamping = true
   controls.dampingFactor = 0.12
   controls.autoRotateSpeed = 1.3
   controls.maxPolarAngle = Math.PI * 0.88
   controls.minDistance = 180
   controls.maxDistance = 6000
+  let productMode = false, chapter = 'assembly', liftDemo = 0
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)')
+  const partVisibility = links.map(() => true), transparent = links.map(() => false)
+  const overlayState = { measure: false, collision: false, joint: false, sensor: false }
+  const engineering = new T.Group(); scene.add(engineering)
+  const collisionLinks = parts.map(part => buildPart(part, true))
+  const measurement = new T.Box3Helper(new T.Box3(), 0xc1f950)
+  const measureLabel = document.createElement('div'); measureLabel.id = 'measurement-label'; measureLabel.hidden = true; viewport.append(measureLabel)
+  const joints = new T.Group(), sensors = new T.Group()
+  for (const part of parts) {
+    if (part.joint !== 'fixed' && part.joint !== 'Root') {
+      const axis = part.axis.clone().applyQuaternion(part.rotation).normalize()
+      joints.add(new T.ArrowHelper(axis, part.position, 65, 0x55b8ff, 13, 7))
+    }
+  }
+  for (const eye of ['left','right','center']) {
+    const config = cameraSettings(eye), length = 220
+    const halfWidth = Math.tan(config.horizontalFov / 2) * length
+    const halfHeight = halfWidth * config.height / config.width
+    const points = [[length,-halfWidth,-halfHeight],[length,halfWidth,-halfHeight],[length,halfWidth,halfHeight],[length,-halfWidth,halfHeight]].map(p => new T.Vector3(...p).applyQuaternion(config.frame.rotation).add(config.frame.position))
+    const lines = []; for (let i=0;i<4;i++) lines.push(config.frame.position, points[i], points[i], points[(i+1)%4])
+    sensors.add(new T.LineSegments(new T.BufferGeometry().setFromPoints(lines),new T.LineBasicMaterial({color:0x55b8ff,transparent:true,opacity:.65})))
+  }
+  const lidar = parts.find(part => part.id === 'lidar_link')
+  if (lidar) { const points = Array.from({length:97},(_,i)=>lidar.position.clone().add(new T.Vector3(220*Math.cos(i*tau/96),220*Math.sin(i*tau/96),0))); sensors.add(new T.Line(new T.BufferGeometry().setFromPoints(points),new T.LineBasicMaterial({color:0x55b8ff}))) }
+  engineering.add(measurement,joints,sensors,...collisionLinks)
   let selected = 0,
     explosion = 0,
     goal = 0,
@@ -230,18 +256,18 @@ export function createViewer(select) {
     if (!width || !height) return
     mobile = width <= 700
     const full = document.fullscreenElement || $('main').classList.contains('full')
-    const usableWidth = simMode ? 1050 : mobile ? 440 : Math.max(484, Math.min(600, width * 0.58))
-    const usableHeight = simMode ? 1000 : 460
+    const usableWidth = simMode ? 1050 : productMode ? 440 : 500
+    const usableHeight = simMode ? 1000 : productMode ? 420 : 460
     const scale =
       Math.min(width / usableWidth, height / usableHeight) / (simMode ? 1 : fit + explosion * 0.34)
-    const centerY = full ? 0.5 : mobile ? 0.555 : simMode ? 0.56 : 0.49 + explosion * 0.035
-    const fullWidth = $('main').clientWidth
-    if (canvas.clientWidth !== fullWidth || canvas.clientHeight !== height)
-      renderer.setSize(fullWidth, height)
+    const centerY = 0.5
+    const fullWidth = width
+    const size = renderer.getSize(new T.Vector2())
+    if (size.x !== fullWidth || size.y !== height) renderer.setSize(fullWidth, height, false)
     camera.setViewOffset(
       fullWidth,
       height,
-      (fullWidth - width) / 2,
+      0,
       (0.5 - centerY) * height,
       fullWidth,
       height,
@@ -271,7 +297,7 @@ export function createViewer(select) {
       text.setAttribute('x', 50 + a.x * 43)
       text.setAttribute('y', 50 - a.y * 43)
     }
-    if (simMode) return
+    if (simMode || productMode) return
     const visual = parts[selected].visuals[0]
     const anchor = v()
     if (visual.kind === 'box') {
@@ -318,7 +344,7 @@ export function createViewer(select) {
       ),
       camera,
     )
-    return parts.indexOf(ray.intersectObjects(links, true)[0]?.object.userData.part)
+    return parts.indexOf(ray.intersectObjects(links.filter(link => link.visible), true)[0]?.object.userData.part)
   }
   let down
   canvas.addEventListener('pointerdown', (e) => {
@@ -338,8 +364,9 @@ export function createViewer(select) {
     const dt = Math.min((time - lastTime) / 1000, 0.08)
     lastTime = time
     if (document.body.classList.contains('reading')) return
+    if (productMode && Math.abs(liftDemo - (chapter === 'lift' ? 45 : 0)) > .01) { liftDemo = reduced.matches ? (chapter === 'lift' ? 45 : 0) : T.MathUtils.damp(liftDemo, chapter === 'lift' ? 45 : 0, 7, dt); refresh() }
     if (explosion !== goal) {
-      explosion = T.MathUtils.damp(explosion, goal, 7, dt)
+      explosion = reduced.matches ? goal : T.MathUtils.damp(explosion, goal, 7, dt)
       if (Math.abs(explosion - goal) < 0.001) explosion = goal
       resize()
     }
@@ -354,6 +381,7 @@ export function createViewer(select) {
     }
     if (simMode && simulation && (dirty || simulation.running)) {
       simulation.update(dt, robot, links)
+      if (simMode && dt > 0 && time % 500 < dt * 1000) $('#sim-fps').textContent = Math.round(1 / dt) + ' fps'
       if (simulation.running) refresh()
     }
     controls.update(dt)
@@ -366,7 +394,8 @@ export function createViewer(select) {
     } else {
       grid.position.set(0, 0, 0)
     }
-    dial.visible = !simMode && explosion < 0.98
+    dial.visible = !simMode && !productMode && explosion < 0.98
+    grid.visible = !productMode
     dial.scale.setScalar(fit + explosion * 0.4)
     ground.position.z = simMode ? (simulation?.floorZ ?? floorZ) : floorZ - explosion * 76
     ground.visible = camera.position.z > ground.position.z
@@ -380,6 +409,7 @@ export function createViewer(select) {
       links.forEach((link, i) => {
         link.position.copy(parts[i].position).addScaledVector(parts[i].offset, explosion)
         link.position.z -= chassisZ
+        if (productMode && parts[i].id === 'top_plate_link') link.position.z += liftDemo
         const line = guides[i]
         if (!line) return
         line.visible = explosion > 0.05
@@ -393,6 +423,19 @@ export function createViewer(select) {
         line.computeLineDistances()
       })
     }
+    engineering.visible = !simMode && (!productMode || chapter === 'perception')
+    measurement.visible = !productMode && overlayState.measure && engineering.visible && links[selected].visible
+    measureLabel.hidden = !measurement.visible
+    if (measurement.visible) { measurement.box.setFromObject(links[selected]); measureLabel.textContent = parts[selected].dimensions }
+    joints.visible = !productMode && overlayState.joint
+    sensors.visible = productMode ? chapter === 'perception' : overlayState.sensor
+    collisionLinks.forEach((link, i) => {
+      link.visible = !productMode && overlayState.collision && links[i].visible; link.position.copy(links[i].position); link.quaternion.copy(links[i].quaternion)
+    })
+    links.forEach((link,i) => {
+      link.visible = simMode || productMode || partVisibility[i]
+      link.traverse(mesh => { if (!mesh.isMesh) return; const translucent = !simMode && !productMode && transparent[i]; mesh.material.opacity = translucent ? .22 : mesh.userData.originalOpacity; mesh.material.transparent = mesh.material.opacity < 1; mesh.material.depthWrite = !translucent; mesh.material.emissive.set(!simMode && !productMode && i === selected ? 0x31500e : 0x000000); mesh.material.emissiveIntensity = .35 })
+    })
     if (simMode && viewport.classList.contains('onboard')) return
     renderer.render(scene, camera)
     overlays()
@@ -404,19 +447,39 @@ export function createViewer(select) {
     select(i, direct) {
       selected = i
       targetDirection = null
-      if (!direct) focus(i)
+      if (!direct && !reduced.matches && !productMode) focus(i)
       refresh()
     },
     spin(value) {
-      controls.autoRotate = value
+      controls.autoRotate = value && !reduced.matches
     },
     explode(value) {
       goal = Number(value)
       if (value && camera.position.z < 0) targetDirection = v(0.78, -1, 0.69)
-      if (!value) focus(selected)
+      if (!value && !productMode && !reduced.matches) focus(selected)
       refresh()
     },
-    setMode(sim, physics) {
+    productChapter(next) {
+      if (!productMode) return
+      chapter = next; goal = next === 'exploded' ? 1 : 0
+      const directions = { assembly:[.78,-1,.69], mechanical:[.15,-1,.15], exploded:[.78,-1,.69], drive:[.05,-1,.12], perception:[1,-.65,.9], localization:[-.8,-1,.6], navigation:[.8,-1,.7], lift:[.8,-1,.55], architecture:[.78,-1,.69] }
+      targetDirection = new T.Vector3(...(directions[next] || directions.assembly)).normalize()
+      controls.autoRotate = false; refresh()
+    },
+    orient(name) {
+      const directions = { iso:[.78,-1,.69], front:[1,0,0], rear:[-1,0,0], left:[0,1,0],right:[0,-1,0],top:[0,.001,1],bottom:[0,.001,-1] }
+      const direction = directions[name]; if (!direction) return
+      targetDirection = null; controls.target.set(0,0,0); camera.position.set(...direction).setLength(camera.position.length()); controls.update(); refresh()
+    },
+    partState(i) { return { visible:partVisibility[i],transparent:transparent[i] } },
+    isolate(i) { partVisibility.fill(false); partVisibility[i]=true; refresh() },
+    toggleVisibility(i) { partVisibility[i]=!partVisibility[i]; refresh() },
+    toggleTransparency(i) { transparent[i]=!transparent[i];refresh() },
+    restoreParts() { partVisibility.fill(true); transparent.fill(false); refresh() },
+    overlay(name, enabled) { overlayState[name]=enabled;refresh() },
+    setMode(sim, physics, product = false) {
+      productMode = product
+      chapter = 'assembly'; liftDemo = 0
       simMode = sim
       simulation = physics
       explosion = goal = 0
@@ -427,8 +490,8 @@ export function createViewer(select) {
         link.quaternion.copy(parts[i].rotation)
         link.position.copy(parts[i].position)
       }
-      tag.hidden = sim
-      pointer.style.display = sim ? 'none' : ''
+      tag.hidden = sim || product
+      pointer.style.display = sim || product ? 'none' : ''
       // Preserve depth precision for the floor and grid just above the SDF plane.
       camera.near = sim ? 30 : 5
       grid.scale.setScalar(sim ? 4 : 1)
@@ -438,7 +501,7 @@ export function createViewer(select) {
       key.shadow.camera.updateProjectionMatrix()
       resize()
       reset()
-      if (!sim) focus(selected)
+      if (!sim && !product && !reduced.matches) focus(selected)
     },
   }
 }

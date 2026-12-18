@@ -1,0 +1,27 @@
+docking_server:
+  ros__parameters:
+    default_station_id: dock_0
+    station_ids: ["dock_0"]
+    stations:
+      dock_0:
+        frame_id: map
+        marker_id: 0
+        approach_pose: [-1.45, -1.4553, 3.14159]
+        dock_pose: [-2.2305, -1.4608, 3.14159]
+        target_camera_dist_m: 0.16
+        final_seat_dist_m: 0.11
+        align_yaw_tol_rad: 0.08
+        final_yaw_tol_rad: 0.10
+        lateral_tol_m: 0.06
+        approach_speed_mps: 0.10
+        undock_distance_m: 0.50
+        undock_speed_mps: 0.10
+    acquire_timeout_sec: 5.0
+    marker_loss_timeout_sec: 1.8
+    dock_timeout_sec: 60.0
+    min_marker_confidence: 0.35
+    forward_obstacle_stop_m: 0.18
+    rear_obstacle_stop_m: 0.20
+    control_rate_hz: 20.0
+    auto_dock_on_idle: true
+    idle_dock_timeout_sec: 20.0

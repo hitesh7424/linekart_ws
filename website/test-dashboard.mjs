@@ -20,7 +20,10 @@ export async function verifyDashboard(browser, site) {
   page.on('pageerror', error => errors.push(error.message))
   await page.routeWebSocket(bridgeUrl + '/', ws => {
     socket = ws
-    ws.onMessage(message => frames.push(JSON.parse(message)))
+    ws.onMessage(message => {
+      const frame = JSON.parse(message); frames.push(frame)
+      if (frame.op === 'cancel_action_goal') ws.send(JSON.stringify({op:'action_result',id:frame.id,action:frame.action,status:5,result:true,values:{}}))
+    })
   })
   const publish = (topic, msg) => socket.send(JSON.stringify({ op: 'publish', topic: prefix + topic, msg }))
   const feed = () => {
@@ -34,17 +37,29 @@ export async function verifyDashboard(browser, site) {
     publish('/odometry/filtered', {
       pose: { pose: { position: { x: 1.26, y: -0.49 }, orientation: { x: 0, y: 0, z: 0, w: 1 } } },
     })
+    publish('/tf', {
+      transforms: [
+        { header: { frame_id: 'map' }, child_frame_id: 'odom', transform: { translation: { x: 0.1, y: 0.2, z: 0 }, rotation: { x: 0, y: 0, z: 0, w: 1 } } },
+        { header: { frame_id: 'odom' }, child_frame_id: 'base_footprint', transform: { translation: { x: 1.26, y: -0.49, z: 0 }, rotation: { x: 0, y: 0, z: 0, w: 1 } } },
+      ],
+    })
     publish('/map', {
       info: { resolution: 0.05, width: 20, height: 20, origin: { position: { x: -0.5, y: -0.5, z: 0 }, orientation: { w: 1 } } },
       data: Array(400).fill(0),
     })
     publish('/scan', { angle_min: 0, angle_increment: Math.PI / 2, range_min: 0.1, range_max: 8, ranges: [1, 2, null, 6] })
     publish('/ir_sensor/image_raw', { width: 2, height: 1, encoding: 'rgb8', data: btoa('\x80\x80\x80\x80\x80\x80') })
+    publish('/docking/status', { data: JSON.stringify({ state: 'IDLE', stations: ['dock_0', 'dock_1'], progress: 0.45, alignment_ok: true, failure_reason: '' }) })
+    publish('/perception/aruco/status', { data: JSON.stringify({ detected: true, target_marker_id: 0, forward_z_m: 0.65 }) })
+    publish('/camera/center/image_raw', { width: 2, height: 1, encoding: 'rgb8', data: btoa('\x40\x80\xc0\x40\x80\xc0') })
+    publish('/camera/left/image_raw', { width: 1, height: 1, encoding: 'bgr8', step: 3, data: [30, 20, 10] })
+    publish('/camera/depth/image_raw', { width: 1, height: 1, encoding: '32FC1', step: 4, is_bigendian: 0, data: [0, 0, 128, 64] })
+    publish('/imu/data', { linear_acceleration: {x: 0, y: 0, z: 9.81}, angular_velocity: {x: 0, y: 0, z: 0} })
   }
   const commands = topic => frames.filter(frame => frame.op === 'publish' && frame.topic === prefix + topic)
   const toggle = page.locator('#manual')
   try {
-    await page.goto(site + '#dashboard')
+    await page.goto(site + '#dashboard/navigation')
     await until(() => frames.some(f => f.op === 'subscribe' && f.topic === '/odom'))
     assert.ok(await toggle.isDisabled())
     assert.ok(await page.locator('#raise-plate').isDisabled())
@@ -62,20 +77,48 @@ export async function verifyDashboard(browser, site) {
 
     // Interactive map goal + NavigateToPose + cancel
     const mapBox = await page.locator('#nav-map').boundingBox()
-    await page.mouse.click(mapBox.x + mapBox.width * 0.7, mapBox.y + mapBox.height * 0.3)
+    await page.mouse.click(mapBox.x + mapBox.width * 0.5, mapBox.y + mapBox.height * 0.5)
     await until(() => page.locator('#nav-start').isEnabled())
     await page.locator('#nav-start').click()
     await until(() => frames.some(f => f.op === 'send_action_goal' && f.action === '/navigate_to_pose'))
     await page.locator('#nav-cancel').click()
     await until(() => frames.some(f => f.op === 'cancel_action_goal' && f.action === '/navigate_to_pose'))
 
+    // Docking controls: Dock + Cancel + Undock
+    await page.evaluate(() => location.hash = 'dashboard/docking')
+    await page.locator('#dock-card').waitFor()
+    await until(() => page.locator('#dock-start').isEnabled())
+    assert.equal(await page.locator('#dock-alignment').textContent(), 'Aligned')
+    await page.locator('#dock-start').click()
+    await until(() => frames.some(f => f.op === 'send_action_goal' && f.action === '/dock_robot'))
+    await page.locator('#dock-cancel').click()
+    await until(() => frames.some(f => f.op === 'cancel_action_goal' && f.action === '/dock_robot'))
+    await page.locator('#undock-start').click()
+    await until(() => frames.some(f => f.op === 'send_action_goal' && f.action === '/undock_robot'))
+
+    await page.locator('#dock-cancel').click()
+    await until(() => frames.some(f => f.op === 'cancel_action_goal' && f.action === '/undock_robot'))
+    await page.evaluate(() => location.hash = 'dashboard/cameras')
+    await page.locator('#camera-select').selectOption('center')
+    await until(() => frames.some(f => f.op === 'subscribe' && f.topic === '/camera/center/image_raw'))
+    await until(async () => (await page.locator('#center-camera-status').textContent()).includes('2×1'))
+    assert.deepEqual(await page.locator('#center-camera').evaluate(el => Array.from(el.getContext('2d').getImageData(0,0,1,1).data)), [64,128,192,255])
+    await page.locator('#camera-select').selectOption('left')
+    await until(() => frames.some(f => f.op === 'subscribe' && f.topic === '/camera/left/image_raw'))
+    await until(async () => (await page.locator('#left-camera-status').textContent()).includes('1×1'))
+    assert.deepEqual(await page.locator('#left-camera').evaluate(el => Array.from(el.getContext('2d').getImageData(0,0,1,1).data)), [10,20,30,255])
+    await page.locator('#camera-select').selectOption('depth')
+    await until(async () => (await page.locator('#depth-camera-status').textContent()).includes('1×1'))
+    assert.deepEqual(await page.locator('#depth-camera').evaluate(el => Array.from(el.getContext('2d').getImageData(0,0,1,1).data)), [128,255,128,255])
+    await page.evaluate(() => location.hash = 'dashboard/manual')
+    await page.locator('#drive-card').waitFor()
     // E-stop button
     await page.locator('#estop-btn').click()
     await until(() => commands('/control/estop').at(-1)?.msg.data === true)
 
     await toggle.click()
     await page.keyboard.down('w')
-    await until(() => commands('/web/drive').length >= 2)
+    await until(() => commands('/web/drive').at(-1)?.msg.linear.x === 0.25)
     assert.equal(commands('/web/drive').at(-1).msg.linear.x, 0.25)
     assert.ok(await page.locator('#raise-plate').isDisabled())
     await page.keyboard.up('w')
@@ -103,6 +146,7 @@ export async function verifyDashboard(browser, site) {
     await until(() => commands('/web/drive').at(-1)?.msg.linear.x === 0)
     await page.keyboard.up('w')
     assert.equal(await toggle.getAttribute('aria-checked'), 'false')
+    await page.locator('#connection-toggle').click()
     await page.locator('#connect').click()
     prefix = '/robo1'
     await page.locator('#robot-namespace').fill('robo1')
@@ -164,9 +208,9 @@ export async function verifyRemoteAccess(browser) {
     await page.routeWebSocket('wss://bridge.hitesh.sbs/', () => { connections++ })
 
     await page.goto(origin + '/')
-    await page.waitForSelector('#parts img[src]')
+    await page.waitForSelector('#hero-copy:visible')
     assert.equal(connections, 0)
-    await page.click('nav a[href="#dashboard"]')
+    await page.evaluate(() => location.hash = 'dashboard')
     await page.waitForSelector('#account-sign-in:visible')
     assert.ok(await page.locator('#dashboard-content').isHidden())
     assert.equal(connections, 0)

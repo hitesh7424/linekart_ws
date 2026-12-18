@@ -12,7 +12,7 @@
         );
     </script>
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Robo — Robot Explorer</title>
+    <title>Robo — Autonomous mobile robot</title>
     <meta
       name="description"
       content="Explore Robo's ROS 2 robot model, inspect the assembly and run a MuJoCo simulation in your browser."
@@ -23,13 +23,13 @@
   <body>
     <header>
       <a class="brand" href="#home"><img src="./mark.svg" alt="" />Robo</a>
-      <nav>
-        <a href="#home">Home</a><a href="#simulation">Live Simulation</a>
+      <button id="menu-toggle" aria-label="Toggle navigation" aria-expanded="false">Menu</button><nav aria-label="Primary navigation">
+        <a href="#home">Overview</a><a href="#explorer">3D Explorer</a><a href="#simulation">Simulation</a>
         <a href="#dashboard">Dashboard</a>
         <a href="#documentation">Documentation</a><a href="#about">About</a>
       </nav>
       <div class="system">
-        <span><i class="led"></i>3D explorer</span>
+        <span id="workspace-label">Overview</span>
         <button id="theme" aria-label="Switch theme" title="Switch theme">
           <i data-lucide="sun"></i>
         </button>
@@ -37,8 +37,20 @@
     </header>
 
     <main id="explorer">
+      <section id="hero-copy" aria-label="Robo product introduction">
+        <h1>Robo<span>.</span></h1>
+        <p>Autonomous mobile robotics, built on ROS 2.</p>
+        <p class="hero-description">Explore the precision mechanical assembly, perception system and differential-drive platform.</p>
+        <div class="hero-actions"><a class="primary" href="#explorer">Explore the robot <span aria-hidden="true">↗</span></a><a class="secondary" href="#simulation">Launch simulation</a></div>
+        <div class="hero-specs"><span>ROS 2 Lyrical</span><span>360° LiDAR</span><span>45 mm lift</span></div>
+      </section>
+      <div id="workspace-toolbar" class="workspace-toolbar">
+        <div class="explorer-only toolbar-group"><button id="toggle-parts" aria-expanded="true">Components</button><button id="toggle-details" aria-expanded="true">Inspector</button></div>
+        <div class="explorer-only toolbar-group"><label for="orientation">View</label><select id="orientation"><option value="iso">Perspective</option><option value="front">Front</option><option value="rear">Rear</option><option value="left">Left</option><option value="right">Right</option><option value="top">Top</option><option value="bottom">Bottom</option></select><label for="explosion">Explosion</label><input id="explosion" type="range" min="0" max="1" step="0.01" value="0"><output id="explosion-value">0%</output></div>
+        <div id="sim-toolbar" class="simulation toolbar-group"><span class="runtime-label">Browser simulation · MuJoCo</span><button id="play" class="primary" disabled>Start simulation</button><button id="restart" disabled aria-label="Reset simulation">↺ Reset</button><button id="toggle-sim" aria-expanded="true">Controls</button></div>
+      </div>
       <div id="viewport">
-        <canvas
+        <div id="model-poster" role="img" aria-label="Robo CAD assembly"></div><div id="model-status" role="status">Loading robot geometry…</div><canvas
           id="scene"
           aria-label="Interactive Robo model. Drag to orbit and pinch or scroll to zoom."
         ></canvas>
@@ -50,18 +62,6 @@
           <circle r="4" />
         </svg>
         <div id="tag"></div>
-        <div class="intro home">
-          <div class="eyebrow">Robot explorer</div>
-          <h1>Robo<span>.</span></h1>
-          <p>Explore the CAD assembly, test the drive base in your browser, or connect to Robo in Gazebo.</p>
-          <button class="link" id="workspace">
-            Workspace overview <i data-lucide="arrow-up-right"></i>
-          </button>
-        </div>
-        <div class="intro simulation">
-          <div class="eyebrow">MuJoCo physics</div>
-          <h1>Live Simulation<span>.</span></h1>
-        </div>
         <svg id="axes" viewBox="0 0 100 100" aria-hidden="true"></svg>
         <div class="tools">
           <div id="views" class="modes simulation" role="group" aria-label="Camera view">
@@ -95,12 +95,12 @@
           </div>
         </div>
       </div>
-      <aside class="home">
+      <aside class="home" id="explorer-panels">
         <section class="card parts">
           <h2>
             <i data-lucide="layers"></i>Components <small id="total"></small>
           </h2>
-          <div id="parts"></div>
+          <label class="sr-only" for="part-search">Search components</label><input id="part-search" type="search" placeholder="Search components"><div id="parts"></div><button id="workspace" class="secondary">Workspace overview</button>
         </section>
         <section class="card detail" aria-live="polite">
           <div class="detail-header">
@@ -130,18 +130,14 @@
               <dd id="colour"></dd>
             </dl>
           </div>
+          <div class="inspector-actions"><button id="isolate">Isolate</button><button id="hide-part">Hide part</button><button id="transparent-part" aria-pressed="false">Transparent</button><button id="restore-parts">Restore all</button></div>
+          <fieldset class="overlay-options"><legend>Engineering overlays</legend><label><input type="checkbox" data-overlay="measure"> Dimensions</label><label><input type="checkbox" data-overlay="collision"> Collision geometry</label><label><input type="checkbox" data-overlay="joint"> Joint axes</label><label><input type="checkbox" data-overlay="sensor"> Sensor fields of view</label></fieldset>
         </section>
       </aside>
-      <aside class="simulation">
+      <aside class="simulation" id="simulation-controls">
         <section class="card control">
           <h2><i data-lucide="activity"></i>Simulation</h2>
           <div class="readouts"><div>World <strong>Empty floor</strong></div></div>
-          <div class="readouts">
-            <div>Physics <strong id="state">Loading…</strong></div>
-            <div>Time <strong id="time">0.00 s</strong></div>
-            <div>Speed <strong id="speed">0.00 m/s</strong></div>
-            <div>Distance <strong id="distance">0.00 m</strong></div>
-          </div>
           <label for="throttle"
             >Max speed <output id="target">—</output></label
           >
@@ -152,17 +148,6 @@
             step="0.01"
             disabled
           />
-          <div class="buttons">
-            <button class="primary" id="play" disabled>Start simulation</button>
-            <button
-              id="restart"
-              disabled
-              aria-label="Reset simulation"
-              title="Reset simulation"
-            >
-              <i data-lucide="rotate-ccw"></i>
-            </button>
-          </div>
         </section>
         <section class="card notes">
           <h2><i data-lucide="gamepad-2"></i>Manual drive</h2>
@@ -177,7 +162,30 @@
           <input id="sim-lift" type="range" min="0" max="45" step="1" value="0" disabled />
         </section>
       </aside>
+      <div id="mobile-workspace-nav" aria-label="Workspace panels"><button data-mobile-panel="parts">Parts</button><button data-mobile-panel="view">View</button><button data-mobile-panel="details">Inspector</button><button class="simulation" data-mobile-panel="sim">Drive controls</button></div><div id="sim-telemetry" class="simulation">          <div class="readouts">
+            <div>Physics <strong id="state">Loading…</strong></div>
+            <div>Time <strong id="time">0.00 s</strong></div>
+            <div>Speed <strong id="speed">0.00 m/s</strong></div>
+            <div>Distance <strong id="distance">0.00 m</strong></div>
+          </div>
+<div>Lift actual <output id="sim-lift-actual">—</output></div><div>Render <output id="sim-fps">—</output></div></div>
     </main>
+    <section id="product-story" hidden>
+      <div class="story-intro"><p class="eyebrow">Robo platform</p><h2>Engineered for autonomous movement.</h2><p>Inspect the systems that make up Robo, from the drive base to its perception and control architecture.</p></div>
+      <div class="story-layout"><div class="story-preview"><div id="story-poster" role="img" aria-label="Robo CAD assembly"></div><span id="story-preview-caption">Complete assembly</span></div><div class="story-chapters">
+        <section data-chapter="assembly"><h2>Complete assembly</h2><p>Compact chassis, independently driven wheels, passive ball casters and a lifting platform.</p><a href="#explorer">Inspect the assembly ↗</a></section>
+        <section data-chapter="mechanical"><h2>Mechanical architecture</h2><p>Accurate CAD geometry and URDF joint transformations reveal the structural components and sensor mounts.</p></section>
+        <section data-chapter="exploded"><h2>Every component, revealed.</h2><p>Explore the exploded assembly and trace how each component connects.</p><a href="#explorer/exploded">Open exploded view ↗</a></section>
+        <section data-chapter="drive"><h2>Differential drive</h2><p>66 mm driven wheels, 207 mm wheel separation and a configured maximum linear velocity of 0.33 m/s.</p><a href="#simulation">Drive in simulation ↗</a></section>
+        <section data-chapter="perception"><h2>Perception, all around.</h2><p>YDLIDAR X2, stereo vision, a wide-angle center camera and a downward-facing IR module provide complementary observations.</p></section>
+        <section data-chapter="localization"><h2>IMU & localization</h2><p>Wheel odometry and inertial measurements feed a 2D extended Kalman filter for localization.</p></section>
+        <section data-chapter="navigation"><h2>Autonomous navigation</h2><p>SLAM Toolbox, Nav2 and centralized safety control support map-based goal navigation and ArUco-guided docking.</p><a href="#dashboard/navigation">Open navigation workspace ↗</a></section>
+        <section data-chapter="lift"><h2>45 mm of vertical travel.</h2><p>The lifting top plate uses a prismatic joint with controlled motion within its configured travel.</p></section>
+        <section data-chapter="architecture"><h2>Built on ROS 2</h2><p>Modular description, perception, localization, mapping, navigation, docking and control packages form the integrated workspace.</p><a href="#documentation/architecture">Explore the architecture ↗</a></section>
+      </div></div>
+      <section class="spec-section"><h2>Technical specifications</h2><dl><dt>Drive</dt><dd>Differential</dd><dt>Wheel diameter / separation</dt><dd>66 / 207 mm</dd><dt>Lift travel</dt><dd>0–45 mm</dd><dt>Configured maximum speed</dt><dd>0.33 m/s</dd><dt>LiDAR</dt><dd>0.10–8.00 m · 7 Hz</dd><dt>Stereo cameras</dt><dd>1280 × 800 · 52 mm baseline</dd><dt>Center camera</dt><dd>1280 × 720 · 102° HFOV</dd><dt>Architecture</dt><dd>ROS 2 Lyrical</dd></dl></section>
+      <section class="product-links"><h2>Build with Robo.</h2><div class="hero-actions"><a class="primary" href="#documentation">Documentation ↗</a><a class="secondary" href="https://github.com/hitesh7424/robo_ws" target="_blank" rel="noopener">GitHub ↗</a></div></section>
+    </section>
     <footer>
       <div>
         <span><i data-lucide="rotate-3d"></i>Drag to orbit</span
@@ -206,16 +214,19 @@
             <span aria-hidden="true">G</span> Sign in with Google
           </a>
           <button id="account-retry" hidden>Check session again</button>
-          <a class="link" href="#home">Back to robot explorer</a>
+          <a class="link" href="#home">Back to Robo</a>
         </div>
       </section>
-      <div id="dashboard-content">
+      <div id="dashboard-content" data-section="overview">
+        <div class="operation-header"><div><strong>Robo control</strong><span class="runtime-badge" id="runtime-mode-badge">Live ROS 2</span></div><div class="operation-status"><span id="bridge-status" role="status"></span><strong id="control-mode">DISCONNECTED</strong></div><button id="connection-toggle" aria-expanded="false">Connection</button><div class="safety-actions"><button id="estop-btn" class="estop-btn" disabled>EMERGENCY STOP</button><button id="estop-reset-btn" disabled>Reset E-stop</button></div></div>
+        <div class="dashboard-body"><aside id="dashboard-sidebar"><button id="dashboard-collapse" aria-expanded="true" aria-label="Collapse dashboard navigation">☰</button><nav aria-label="Robot control sections"><a href="#dashboard/overview" data-section-link="overview">Overview</a><a href="#dashboard/navigation" data-section-link="navigation">Navigation</a><a href="#dashboard/manual" data-section-link="manual">Manual driving</a><a href="#dashboard/sensors" data-section-link="sensors">Sensors</a><a href="#dashboard/cameras" data-section-link="cameras">Cameras</a><a href="#dashboard/docking" data-section-link="docking">Docking</a><a href="#dashboard/diagnostics" data-section-link="diagnostics">Diagnostics</a><a href="#dashboard/settings" data-section-link="settings">Settings</a><button id="mobile-dashboard-more" aria-expanded="false">More</button></nav></aside><div class="dashboard-workspace">
+
         <div id="account-bar" hidden>
           <span><i data-lucide="shield-alert"></i> <output id="account-email"></output></span>
           <button id="account-sign-out">Sign out</button>
         </div>
-        <div class="dash-top">
-          <h1>Robo control</h1>
+        <div class="dash-top" id="connection-panel" hidden>
+          <h2>Connection settings</h2>
           <form id="bridge-form">
             <label for="bridge-url">ROS 2 bridge</label>
             <input id="bridge-url" type="url" required spellcheck="false" autocomplete="off" />
@@ -224,28 +235,9 @@
             <button id="connect" class="primary">Connect</button>
           </form>
         </div>
-        <div class="bridge-status">
-          <i data-lucide="radio"></i><span id="bridge-status" role="status"></span>
-          <span class="runtime-badge" id="runtime-mode-badge">Live ROS 2 / Gazebo</span>
-          <button id="cancel-retry" hidden>Cancel retry</button>
-        </div>
-
-        <div class="safety-bar">
-          <div class="safety-badges">
-            <span>Mode <strong id="control-mode">DISCONNECTED</strong></span>
-            <span>Source <strong id="active-source">none</strong></span>
-            <span>Nav <strong id="nav-state">Disconnected</strong></span>
-            <span>Sensors <strong id="sensor-health">—</strong></span>
-            <span>Faults <strong id="control-faults">none</strong></span>
-          </div>
-          <div class="safety-actions">
-            <button id="estop-btn" class="estop-btn" disabled>EMERGENCY STOP</button>
-            <button id="estop-reset-btn" disabled>Reset E-Stop</button>
-          </div>
-        </div>
-
+        <div class="dashboard-section-heading"><h1 id="dashboard-title">Overview</h1><button id="cancel-retry" hidden>Cancel retry</button></div>
         <div class="dash-grid">
-          <section class="robot-scene">
+          <section class="robot-scene" id="scan-card">
             <div class="robot-heading">
               <h2><i data-lucide="map"></i>Live LiDAR</h2>
               <span id="map-feed">Waiting for robot</span>
@@ -255,15 +247,6 @@
               <span><i class="robot-key"></i>Robo</span>
               <span><i class="scan-key"></i>LiDAR returns · 4 m view</span>
             </div>
-            <div class="robot-metrics">
-              <div><span>Speed</span><output id="linear">—</output></div>
-              <div><span>Turn rate</span><output id="angular">—</output></div>
-              <div><span>Top plate</span><output id="lift-height">—</output></div>
-              <div><span>Nearest obstacle</span><output id="lidar-distance">—</output></div>
-              <div><span>IR line sensor (luma)</span><output id="ir-distance">—</output></div>
-              <div><span>Odometry X / Y</span><output id="pose">—</output></div>
-              <div><span>Filtered (EKF)</span><output id="pose-filtered">—</output></div>
-            </div>
           </section>
 
           <section class="robot-scene" id="nav-card">
@@ -271,10 +254,10 @@
               <h2><i data-lucide="navigation"></i>Autonomous Map &amp; Nav2</h2>
               <span id="nav-map-status">Waiting for /map</span>
             </div>
-            <canvas id="nav-map" width="320" height="320" aria-label="Interactive occupancy grid map for navigation goal selection"></canvas>
+            <div class="map-toolbar"><button data-map-mode="goal" aria-pressed="true">Set goal</button><button data-map-mode="pan" aria-pressed="false">Pan</button><button id="map-zoom-in" aria-label="Zoom in">+</button><button id="map-zoom-out" aria-label="Zoom out">−</button><button id="map-fit">Fit</button><button id="map-center">Recenter</button><button id="map-full">Expand</button><details><summary>Layers</summary><label><input type="checkbox" data-map-layer="global" checked> Global path</label><label><input type="checkbox" data-map-layer="local" checked> Local path</label><label><input type="checkbox" data-map-layer="scan" checked> LiDAR</label></details></div><div class="map-viewport"><div id="map-empty" role="status"><strong>Map unavailable</strong><span>Connect to ROS 2 to receive an occupancy grid.</span></div><canvas id="nav-map" width="320" height="320" aria-label="Interactive occupancy grid map for navigation goal selection"></canvas></div>
             <p class="nav-hint">Click on map to set destination; drag to set goal heading.</p>
             <div class="nav-controls-row">
-              <output id="nav-goal-readout">No goal selected</output>
+              <output id="nav-goal-readout">No goal selected</output><div class="goal-inputs"><label>X (m) <input id="goal-x" type="number" step="0.01"></label><label>Y (m) <input id="goal-y" type="number" step="0.01"></label><label>Heading (°) <input id="goal-yaw" type="number" step="1"></label><button id="goal-preview">Preview</button></div><span id="nav-progress">—</span>
               <div class="nav-buttons">
                 <button id="nav-start" class="primary" disabled>Start navigation</button>
                 <button id="nav-cancel" disabled>Cancel goal</button>
@@ -282,8 +265,36 @@
             </div>
           </section>
 
-          <section class="robot-controls">
-            <h2><i data-lucide="gamepad-2"></i>Drive</h2>
+          <section class="nav-panel" id="dock-card" aria-label="Autonomous docking and center camera">
+            <div class="nav-header">
+              <h2><i data-lucide="anchor"></i>Docking &amp; Center Camera</h2>
+              <span id="dock-state">Idle</span>
+            </div>
+            <div id="camera-workspace"><div class="camera-toolbar"><button id="camera-grid" aria-pressed="true">Grid</button><label for="camera-select">Single view</label><select id="camera-select"><option value="center">Center wide</option><option value="left">Left stereo</option><option value="right">Right stereo</option><option value="depth">Stereo depth</option><option value="ir">Downward IR</option><option value="aruco">ArUco debug</option></select></div><div class="camera-grid" id="camera-tiles"><figure data-camera="center"><figcaption>Center wide <output id="center-camera-status">Waiting for stream</output></figcaption><canvas id="center-camera" width="320" height="180" aria-label="Center wide camera feed"></canvas></figure><figure data-camera="left"><figcaption>Left stereo <output id="left-camera-status">Waiting for stream</output></figcaption><canvas id="left-camera" width="320" height="200" aria-label="Left stereo camera feed"></canvas></figure><figure data-camera="right"><figcaption>Right stereo <output id="right-camera-status">Waiting for stream</output></figcaption><canvas id="right-camera" width="320" height="200" aria-label="Right stereo camera feed"></canvas></figure><figure data-camera="depth"><figcaption>Stereo depth <output id="depth-camera-status">Waiting for stream</output></figcaption><canvas id="depth-camera" width="320" height="200" aria-label="Stereo depth camera feed"></canvas></figure><figure data-camera="ir"><figcaption>Downward IR <output id="ir-camera-status">Waiting for stream</output></figcaption><canvas id="ir-camera" width="64" height="32" aria-label="Downward IR camera feed"></canvas></figure><figure data-camera="aruco"><figcaption>ArUco debug <output id="aruco-camera-status">Waiting for stream</output></figcaption><canvas id="aruco-camera" width="320" height="180" aria-label="ArUco debug camera feed"></canvas></figure></div></div><div id="docking-controls">
+            <div class="nav-controls-row">
+              <label for="dock-station">Station
+                <select id="dock-station">
+                  <option value="dock_0">dock_0</option>
+                </select>
+              </label>
+              <div class="nav-buttons">
+                <button id="dock-start" class="primary" disabled>Dock</button>
+                <button id="undock-start" disabled>Undock</button>
+                <button id="dock-cancel" disabled>Cancel</button>
+              </div>
+            </div>
+            <div class="nav-controls-row">
+              <span>Progress: <strong id="dock-progress">0%</strong></span>
+              <span>Marker: <strong id="dock-marker">—</strong></span>
+              <span>Align: <strong id="dock-alignment">—</strong></span>
+              <span>Fault: <strong id="dock-failure">—</strong></span>
+              <span>Distance: <output id="dock-distance">—</output></span><span>Lateral: <output id="dock-lateral">—</output></span><span>Bearing: <output id="dock-bearing">—</output></span>
+            </div><ol id="dock-sequence"><li data-dock-step="NAV_TO_STAGING">Navigate to staging</li><li data-dock-step="ACQUIRING_MARKER">Acquire marker</li><li data-dock-step="ALIGNING_AND_APPROACHING">Align and approach</li><li data-dock-step="VERIFYING">Verify docking</li></ol><p class="quiet">Dock verification is based on pose and sensors. Charging confirmation is unavailable.</p>
+            </div>
+          </section>
+
+          <section class="robot-controls" id="drive-card">
+            <h2><i data-lucide="gamepad-2"></i>Drive</h2><a class="secondary" href="#dashboard/cameras">Live camera views ↗</a>
             <button id="manual" role="switch" aria-checked="false" disabled>Enable drive</button>
             <div id="pad">
               <button data-drive="forward" aria-label="Forward" disabled><i data-lucide="move-up"></i></button>
@@ -310,16 +321,26 @@
               <p id="lift-status" role="status">Stop driving before moving the lift.</p>
             </div>
           </section>
-        </div>
-
+          <section id="telemetry-card"><h2>Robot telemetry</h2>            <div class="robot-metrics">
+              <div><span>Speed</span><output id="linear">—</output></div>
+              <div><span>Turn rate</span><output id="angular">—</output></div>
+              <div><span>Top plate</span><output id="lift-height">—</output></div>
+              <div><span>Nearest obstacle</span><output id="lidar-distance">—</output></div>
+              <div><span>IR line sensor (luma)</span><output id="ir-distance">—</output></div>
+              <div><span>Odometry X / Y</span><output id="pose">—</output></div>
+              <div><span>Filtered (EKF)</span><output id="pose-filtered">—</output></div>
+            </div>
+<div class="robot-metrics"><div><span>IMU acceleration (m/s²)</span><output id="imu-accel">—</output></div><div><span>IMU angular velocity (rad/s)</span><output id="imu-gyro">—</output></div><div><span>Raw yaw</span><output id="raw-yaw">—</output></div><div><span>EKF yaw</span><output id="ekf-yaw">—</output></div></div></section>
+          <section id="diagnostics-card"><h2>System diagnostics</h2><dl><dt>Active source</dt><dd id="active-source">—</dd><dt>Navigation</dt><dd id="nav-state">—</dd><dt>Sensor health</dt><dd id="sensor-health">—</dd><dt>Faults</dt><dd id="control-faults">—</dd></dl><button id="fault-reset" disabled>Reset fault</button><h3>Recent events</h3><ol id="event-log"></ol></section>
+        </div></div></div>
         <div class="drive-footer">
-          <span>ROS 2 · Gazebo</span>
+          <span id="health-summary">Health: waiting for robot</span><span id="latest-event" role="status">No events</span>
           <a href="#documentation" class="link">Setup guide <i data-lucide="arrow-up-right"></i></a>
         </div>
       </div>
     </div>
 
-    <article id="documentation" hidden>
+    <div id="docs-shell" hidden><aside id="docs-nav"><h2>Documentation</h2><input type="search" id="docs-search" placeholder="Search documentation" aria-label="Search documentation"><nav id="docs-links" aria-label="Documentation topics"></nav></aside><article id="documentation">
       <div class="eyebrow">Documentation</div>
       <h1>Workspace setup<span>.</span></h1>
       <p>
@@ -346,7 +367,7 @@ source /opt/ros/lyrical/setup.bash</pre
       <p>
         Copy this project's <code>src</code> folder into
         <code>~/robo_ws</code>. Check that colcon finds the
-        <code>robo_description</code> and <code>robo_bringup</code> packages.
+        <code>diff_robo_description</code> and <code>robo_bringup</code> packages.
       </p>
       <pre>
 cd ~/robo_ws
@@ -375,16 +396,26 @@ source install/setup.bash</pre
       <pre>ros2 launch robo_bringup bringup.launch.py mode:=manual</pre>
       <h2>05 &nbsp; Connect the dashboard</h2>
       <p>With Gazebo running, start the local web control relay in another terminal.</p>
-      <pre>ros2 launch robo_web_bridge web_control.launch.py</pre>
+      <pre>ros2 launch diff_robo_web_bridge web_control.launch.py</pre>
       <p>Open <a href="#dashboard">Dashboard</a> and connect to <code>ws://127.0.0.1:9090</code>.
         Enter the robot namespace if the simulation uses one. Enable drive, hold a direction and release to stop.
         The plate travels from 0 to 45 mm. The LiDAR view is robot-relative.</p>
       <p>From another device, open the hosted dashboard and sign in to connect through the protected Internet bridge.</p>
       <p>The <a href="#simulation">browser simulation</a> uses MuJoCo with simplified collision geometry on an empty floor.</p>
-    </article>
+      <section id="architecture" data-doc-section><h2>Package architecture</h2><p>Robot description supplies URDF, meshes and frames. Gazebo bridges simulated sensors and actuators. Localization fuses odometry and IMU. Mapping and Nav2 provide map-based navigation; docking uses ArUco. The safety controller arbitrates drive commands.</p><a href="https://github.com/hitesh7424/robo_ws/blob/main/docs/ARCHITECTURE.md">Architecture reference ↗</a></section>
+      <section id="robot-description" data-doc-section><h2>Robot description</h2><p>Inspect links, visuals, collision geometry and joint limits in the 3D Explorer.</p><a href="#explorer">Open Explorer ↗</a></section>
+      <section id="browser-simulation" data-doc-section><h2>Simulation</h2><p>MuJoCo runs independently in the browser using an empty world and simplified physics collision proxies. Gazebo runs through ROS 2.</p><a href="#simulation">Launch simulation ↗</a></section>
+      <section id="localization" data-doc-section><h2>Localization</h2><p>The 2D EKF combines raw wheel odometry and IMU data. Compare /odom and /odometry/filtered.</p></section>
+      <section id="mapping" data-doc-section><h2>Mapping</h2><pre>ros2 launch robo_bringup bringup.launch.py mode:=mapping</pre><p>SLAM Toolbox publishes the occupancy grid. Save and resume maps using the workspace commands.</p></section>
+      <section id="navigation" data-doc-section><h2>Autonomous navigation</h2><pre>ros2 launch robo_bringup bringup.launch.py mode:=navigation web_control:=true</pre><p>Use the navigation workspace to preview and submit a destination and heading.</p></section>
+      <section id="integration" data-doc-section><h2>Website integration</h2><pre>ros2 launch robo_bringup bringup.launch.py mode:=slam_nav web_control:=true</pre><p>Connect the local dashboard to the bridge, or authenticate with the configured remote Access account.</p></section>
+      <section id="topics" data-doc-section><h2>ROS topic reference</h2><table><thead><tr><th>Topic / Action</th><th>Purpose</th></tr></thead><tbody><tr><td>/scan</td><td>Laser scan</td></tr><tr><td>/odom</td><td>Raw odometry</td></tr><tr><td>/odometry/filtered</td><td>EKF odometry</td></tr><tr><td>/imu/data</td><td>Inertial measurements</td></tr><tr><td>/map</td><td>Occupancy grid</td></tr><tr><td>/plan, /local_plan</td><td>Navigation paths</td></tr><tr><td>/control/status</td><td>Safety controller status</td></tr><tr><td>/navigate_to_pose</td><td>Navigation action</td></tr><tr><td>/dock_robot, /undock_robot</td><td>Docking actions</td></tr><tr><td>/camera/*, /ir_sensor/image_raw</td><td>Camera feeds</td></tr></tbody></table></section>
+      <section id="troubleshooting" data-doc-section><h2>Troubleshooting</h2><details><summary>Bridge disconnected</summary><p>Check the ROS launch, WebSocket endpoint, namespace and remote account session.</p></details><details><summary>Map or data unavailable</summary><p>Check the active ROS mode, publisher and transform availability. Stereo depth is optional.</p></details><details><summary>WebGL unavailable</summary><p>The product page retains static CAD imagery. Use a WebGL-capable browser for interactive inspection and simulation.</p></details></section>
+      <p><a href="https://github.com/hitesh7424/robo_ws/blob/main/commands.md">Full workspace commands ↗</a></p>
+    </article><aside id="docs-toc"><h2>On this page</h2><nav id="docs-toc-links" aria-label="Table of contents"></nav></aside></div>
     <article id="about" hidden>
       <div class="eyebrow">About the creator</div>
-      <h1>Hitesh<span>.</span></h1>
+      <h1>Built by Hitesh<span>.</span></h1><div class="about-poster" role="img" aria-label="Robo CAD assembly"></div>
       <p>Creator and maintainer of Robo.</p>
       <section class="card notes">
         <h2><i data-lucide="box"></i>My project</h2>
@@ -394,7 +425,7 @@ source install/setup.bash</pre
           The explorer uses the same CAD meshes and joint transforms as the ROS package.
         </p>
         <p>I maintain the Robo workspace for ROS 2 Lyrical.</p>
-        <a href="#home" class="link"
+        <a href="#explorer" class="link"
           >Explore Robo <i data-lucide="arrow-up-right"></i
         ></a>
       </section>
@@ -409,7 +440,7 @@ source install/setup.bash</pre
         Robo is a compact ROS 2 Lyrical mobile robot with two driven wheels,
         front and rear ball casters and a lifting top plate.
       </p>
-      <h3>robo_description</h3>
+      <h3>diff_robo_description</h3>
       <p>
         The viewer expands <code>urdf/robo.urdf.xacro</code> and loads its CAD meshes.
         Changes to the robot source are reflected by the development server.

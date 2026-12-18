@@ -3,11 +3,16 @@ import { STLLoader } from 'three/addons/loaders/STLLoader.js'
 import { urdf } from 'virtual:robo'
 
 export const source = urdf
-const meshUrls = import.meta.glob('../src/robo_description/meshes/*.stl', {
+const meshUrls = import.meta.glob('../src/diff_robo/diff_robo_description/meshes/*.stl', {
   query: '?url', import: 'default', eager: true,
 })
 const meshes = new Map()
-const loader = new STLLoader()
+const manager = new T.LoadingManager()
+manager.onProgress = (_url, loaded, total) => {
+  const status = document.querySelector('#model-status')
+  if (status && !status.hidden) status.textContent = `Loading CAD geometry · ${loaded}/${total}`
+}
+const loader = new STLLoader(manager)
 
 const descriptions = {
   chassis_link: ['Chassis', 'The structural body houses the robot electronics and drive system.', [0, 0, 0]],
@@ -47,12 +52,17 @@ async function readVisual(node) {
   let geometry
   if (geom.tagName === 'mesh') {
     const name = geom.getAttribute('filename').split('/').pop()
-    const url = meshUrls['../src/robo_description/meshes/' + name]
+    const url = meshUrls['../src/diff_robo/diff_robo_description/meshes/' + name]
     if (!url) throw new Error('Missing robot mesh: ' + name)
-    if (!meshes.has(url)) meshes.set(url, loader.loadAsync(url))
-    geometry = (await meshes.get(url)).clone()
-    geometry.scale(...vector(geom, 'scale', '1 1 1').map(n => n * 1000))
-    geometry.computeBoundingBox()
+    const scale = vector(geom, 'scale', '1 1 1').map(n => n * 1000)
+    const key = `${url}:${scale.join(',')}`
+    // Mesh geometry is immutable once scaled. Reuse it across visual and collision links.
+    if (!meshes.has(key)) meshes.set(key, loader.loadAsync(url).then(loaded => {
+      loaded.scale(...scale)
+      loaded.computeBoundingBox()
+      return loaded
+    }))
+    geometry = await meshes.get(key)
     size = geometry.boundingBox.getSize(new T.Vector3()).toArray()
   }
   const r = Number(geom.getAttribute('radius')) * 1000
@@ -78,13 +88,15 @@ const joints = new Map(
     joint,
   ]),
 )
-const frames = new Map()
-for (const link of robot.querySelectorAll(':scope > link')) {
+const frameEntries = await Promise.all([...robot.querySelectorAll(':scope > link')].map(async link => {
   const id = link.getAttribute('name')
   const joint = joints.get(id)
   const origin = joint?.querySelector('origin')
   const parent = joint?.querySelector('parent').getAttribute('link')
-  const visuals = await Promise.all([...link.querySelectorAll(':scope > visual')].map(readVisual))
+  const [visuals, collisions] = await Promise.all([
+    Promise.all([...link.querySelectorAll(':scope > visual')].map(readVisual)),
+    Promise.all([...link.querySelectorAll(':scope > collision')].map(readVisual)),
+  ])
   const [name, description, offset] = Object.hasOwn(descriptions, id)
     ? descriptions[id]
     : [
@@ -94,12 +106,13 @@ for (const link of robot.querySelectorAll(':scope > link')) {
           : 'Root link of the robot.',
         null,
       ]
-  frames.set(id, {
+  return [id, {
     id,
     name,
     description,
     parent,
     visuals,
+    collisions,
     mass: Number(link.querySelector('inertial > mass')?.getAttribute('value')),
     dimensions: visuals.map((item) => item.dimensions).join(' / '),
     joint: joint?.getAttribute('type') || 'Root',
@@ -107,8 +120,9 @@ for (const link of robot.querySelectorAll(':scope > link')) {
     position: xyz(origin),
     rotation: rotation(origin),
     offset: offset && new T.Vector3(...offset),
-  })
-}
+  }]
+}))
+const frames = new Map(frameEntries)
 
 // Keep frames without a visual in the transform tree, even though they have no mesh to pick.
 function locate(part) {
@@ -159,11 +173,11 @@ for (const [i, part] of parts.entries()) {
   }
 }
 
-export function buildPart(part) {
+export function buildPart(part, collision = false) {
   const link = new T.Group()
   link.quaternion.copy(part.rotation)
   link.position.copy(part.position)
-  for (const { kind, size, r, h, rgba, position, rotation, geometry: meshGeometry } of part.visuals) {
+  for (const { kind, size, r, h, rgba, position, rotation, geometry: meshGeometry } of (collision ? part.collisions : part.visuals)) {
     let geometry
     if (kind === 'mesh') geometry = meshGeometry
     else if (kind === 'box') geometry = new T.BoxGeometry(...size)
@@ -174,13 +188,17 @@ export function buildPart(part) {
     const material = new T.MeshStandardMaterial({
       color: new T.Color().setRGB(red, green, blue, T.SRGBColorSpace),
       roughness: 0.65,
+      wireframe: collision,
+      depthWrite: !collision,
       opacity,
-      transparent: opacity < 1,
+      transparent: opacity < 1 || collision,
     })
     const mesh = new T.Mesh(geometry, material)
     mesh.position.copy(position)
     mesh.quaternion.copy(rotation)
+    if (collision) { material.color.set(0x55b8ff); material.opacity = 0.55 }
     mesh.userData.part = part
+    mesh.userData.originalOpacity = opacity
     mesh.castShadow = mesh.receiveShadow = true
     link.add(mesh)
   }

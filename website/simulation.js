@@ -206,6 +206,7 @@ export async function createSimulation(refresh) {
         sensorRenderer.render(sensorScene, sensorCamera)
         canvas.getContext('2d').drawImage(sensorRenderer.domElement, 0, 0)
       }
+      $('#sim-lift-actual').textContent = (data.qpos[9] * 1000).toFixed(1) + ' mm'
       $('#time').textContent = data.time.toFixed(2) + ' s'
       $('#distance').textContent = distance.toFixed(2) + ' m'
       $('#speed').textContent = Math.hypot(data.qvel[0], data.qvel[1]).toFixed(2) + ' m/s'

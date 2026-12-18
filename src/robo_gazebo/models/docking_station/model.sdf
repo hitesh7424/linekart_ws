@@ -16,12 +16,13 @@
           <specular>0.2 0.2 0.22 1</specular>
         </material>
       </visual>
-      <collision name="docking_station_collision">
+      <!-- Back-wall collision only so the robot's 11 mm caster rolls smoothly onto the docking pad -->
+      <collision name="docking_station_back_wall_collision">
+        <pose>-3.925 -1.055 0.21 0 0 0</pose>
         <geometry>
-          <mesh>
-            <uri>model://docking_station/meshes/docking_station.stl</uri>
-            <scale>0.001 0.001 0.001</scale>
-          </mesh>
+          <box>
+            <size>0.05 0.45 0.40</size>
+          </box>
         </geometry>
       </collision>
 
