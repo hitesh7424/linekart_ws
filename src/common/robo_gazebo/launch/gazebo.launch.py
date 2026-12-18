@@ -48,6 +48,7 @@ def generate_launch_description():
         en_ir = IfCondition(LaunchConfiguration('enable_ir_module')).evaluate(context)
         en_lidar = IfCondition(LaunchConfiguration('enable_lidar')).evaluate(context)
         en_cam = IfCondition(LaunchConfiguration('enable_stereo_camera')).evaluate(context)
+        en_rear_cam = IfCondition(LaunchConfiguration('enable_rear_camera')).evaluate(context)
         en_imu = IfCondition(LaunchConfiguration('enable_imu')).evaluate(context)
 
         robot_description = ParameterValue(
@@ -59,6 +60,7 @@ def generate_launch_description():
                 ' enable_ir_module:=', 'true' if en_ir else 'false',
                 ' enable_lidar:=', 'true' if en_lidar else 'false',
                 ' enable_stereo_camera:=', 'true' if en_cam else 'false',
+                ' enable_rear_camera:=', 'true' if en_rear_cam else 'false',
                 ' enable_imu:=', 'true' if en_imu else 'false',
             ]),
             value_type=str,
@@ -89,6 +91,11 @@ def generate_launch_description():
                 f'{ns_prefix}/camera/center/camera_info@sensor_msgs/msg/CameraInfo[gz.msgs.CameraInfo',
                 f'{ns_prefix}/camera/depth/image_raw@sensor_msgs/msg/Image[gz.msgs.Image',
                 f'{ns_prefix}/camera/depth/camera_info@sensor_msgs/msg/CameraInfo[gz.msgs.CameraInfo',
+            ])
+        if en_rear_cam:
+            bridge_args.extend([
+                f'{ns_prefix}/camera/rear/image_raw@sensor_msgs/msg/Image[gz.msgs.Image',
+                f'{ns_prefix}/camera/rear/camera_info@sensor_msgs/msg/CameraInfo[gz.msgs.CameraInfo',
             ])
         if en_imu:
             bridge_args.extend([
@@ -148,6 +155,7 @@ def generate_launch_description():
         DeclareLaunchArgument('enable_ir_module', default_value='true'),
         DeclareLaunchArgument('enable_lidar', default_value='true'),
         DeclareLaunchArgument('enable_stereo_camera', default_value='true'),
+        DeclareLaunchArgument('enable_rear_camera', default_value='true'),
         DeclareLaunchArgument('enable_imu', default_value='true'),
         DeclareLaunchArgument('spawn_x', default_value='0.0'),
         DeclareLaunchArgument('spawn_y', default_value='0.0'),

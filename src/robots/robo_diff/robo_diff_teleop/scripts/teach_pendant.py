@@ -4,7 +4,9 @@
 import json
 import math
 import threading
+import time
 import tkinter as tk
+from collections import deque
 from tkinter import ttk
 
 from nav2_msgs.action import DockRobot, UndockRobot
@@ -45,6 +47,12 @@ class TeachPendantNode(Node):
         self.top_plate_pos = 0.0
         self.control_mode = 'UNKNOWN'
         self.dock_status = {'state': 'IDLE', 'progress': 0.0, 'marker_detected': False, 'failure_reason': '', 'stations': ['dock_0']}
+        self._last_dock_state = None
+        self._last_dock_err = ''
+        self._last_marker = None
+        self._last_faults = ()
+        self._last_estop = None
+        self._logs = deque(maxlen=400)
 
         self.cmd_pub = None
         self.lift_pub = None
@@ -59,6 +67,20 @@ class TeachPendantNode(Node):
         self.subs = []
         self.namespace = ''
         self.set_namespace(ns)
+
+    def add_log(self, source: str, message: str):
+        ts = time.strftime('%H:%M:%S')
+        line = f'[{ts}] [{source}] {message}'
+        with self.lock:
+            self._logs.append(line)
+
+    def pop_logs(self):
+        with self.lock:
+            if not self._logs:
+                return []
+            items = list(self._logs)
+            self._logs.clear()
+            return items
 
     def _prefix(self, ns):
         clean = ns.strip().strip('/')
@@ -103,7 +125,9 @@ class TeachPendantNode(Node):
             self.subs.append(self.create_subscription(Image, f'{prefix}/ir_sensor/image_raw', self._on_ir, 10))
             self.subs.append(self.create_subscription(JointState, f'{prefix}/joint_states', self._on_joints, 10))
             self.subs.append(self.create_subscription(String, f'{prefix}/control/mode', self._on_mode, 10))
+            self.subs.append(self.create_subscription(String, f'{prefix}/control/status', self._on_control_status, 10))
             self.subs.append(self.create_subscription(String, f'{prefix}/docking/status', self._on_dock_status, 10))
+        self.add_log('SYS', f'Connected namespace: /{clean or "(default)"}')
 
     def _on_odom(self, msg):
         p = msg.pose.pose.position
@@ -131,29 +155,71 @@ class TeachPendantNode(Node):
                     self.top_plate_pos = msg.position[idx]
 
     def _on_mode(self, msg):
+        prev = None
         with self.lock:
+            prev = self.control_mode
             self.control_mode = msg.data
+        if prev != msg.data:
+            self.add_log('CTRL', f'Mode: {prev} -> {msg.data}')
+
+    def _on_control_status(self, msg):
+        try:
+            data = json.loads(msg.data)
+        except Exception:
+            return
+        faults = tuple(data.get('faults') or ())
+        estop = bool(data.get('estop_active', False))
+        prev_faults = self._last_faults
+        prev_estop = self._last_estop
+        self._last_faults = faults
+        self._last_estop = estop
+        if prev_estop is not None and estop != prev_estop:
+            self.add_log('CTRL', 'E-STOP latched' if estop else 'E-STOP cleared')
+        if faults != prev_faults:
+            if faults:
+                self.add_log('CTRL', f'Faults active: {", ".join(faults)}')
+            elif prev_faults:
+                self.add_log('CTRL', 'All control faults cleared')
 
     def _on_dock_status(self, msg):
         try:
             data = json.loads(msg.data)
             with self.lock:
                 self.dock_status = data
+            state = str(data.get('state', 'IDLE'))
+            err = str(data.get('failure_reason') or '')
+            mk = bool(data.get('marker_detected', False))
+            if state != self._last_dock_state:
+                owner = data.get('owner', '')
+                prog = int(round(float(data.get('progress', 0.0)) * 100))
+                self.add_log('DOCK', f'State -> {state} ({prog}%, owner={owner})')
+                self._last_dock_state = state
+            if err and err != self._last_dock_err:
+                self.add_log('DOCK', f'Error: {err}')
+            self._last_dock_err = err
+            if self._last_marker is not None and mk != self._last_marker:
+                self.add_log('PERC', 'ArUco marker acquired' if mk else 'ArUco marker lost')
+            self._last_marker = mk
         except Exception:
             pass
 
     def request_mode(self, mode_str: str):
+        self.add_log('UI', f'Request mode -> {mode_str}')
         with self.lock:
             if self.mode_req_pub is not None:
                 self.mode_req_pub.publish(String(data=mode_str))
 
     def reset_fault(self):
+        self.add_log('UI', 'Requested fault reset')
         with self.lock:
             cli = self.fault_reset_cli
         if cli is not None and cli.service_is_ready():
             cli.call_async(Trigger.Request())
+        else:
+            self.add_log('CTRL', 'fault_reset service unavailable')
 
     def set_safe_movement(self, enabled: bool):
+        self.add_log('UI', f'Safe movement (LiDAR stop): {"ON" if enabled else "OFF"}')
         with self.lock:
             cli = self.safe_move_cli
         if cli is not None and cli.service_is_ready():
@@ -162,35 +228,86 @@ class TeachPendantNode(Node):
             cli.call_async(req)
 
     def send_dock(self, station_id: str = 'dock_0'):
+        sid = station_id.strip() or 'dock_0'
         with self.lock:
             cli = self.dock_cli
         if cli is None or not cli.server_is_ready():
+            self.add_log('DOCK', 'dock_robot action server not ready')
             return
+        self.add_log('DOCK', f'Sending Dock goal (station={sid})')
         goal = DockRobot.Goal()
         goal.use_dock_id = True
-        goal.dock_id = station_id.strip() or 'dock_0'
+        goal.dock_id = sid
         goal.navigate_to_staging_pose = True
         goal.max_staging_time = 60.0
-        fut = cli.send_goal_async(goal)
-        fut.add_done_callback(lambda f: setattr(self, '_dock_goal_handle', f.result()))
+        fut = cli.send_goal_async(goal, feedback_callback=self._on_dock_feedback)
+        fut.add_done_callback(self._on_dock_goal_resp)
+
+    def _on_dock_feedback(self, fb_msg):
+        fb = fb_msg.feedback
+        self.add_log('DOCK', f'Feedback: state={fb.state}, elapsed={fb.docking_time.sec}s')
+
+    def _on_dock_goal_resp(self, future):
+        try:
+            gh = future.result()
+        except Exception as exc:
+            self.add_log('DOCK', f'Dock goal failed: {exc}')
+            return
+        self._dock_goal_handle = gh
+        if not gh or not gh.accepted:
+            self.add_log('DOCK', 'Dock goal REJECTED by docking_server')
+            return
+        self.add_log('DOCK', 'Dock goal ACCEPTED')
+        gh.get_result_async().add_done_callback(self._on_dock_result)
+
+    def _on_dock_result(self, future):
+        try:
+            res = future.result().result
+            self.add_log('DOCK', f'Dock result: success={res.success}, code={res.error_code}, msg="{res.error_msg}"')
+        except Exception as exc:
+            self.add_log('DOCK', f'Dock result error: {exc}')
 
     def send_undock(self):
         with self.lock:
             cli = self.undock_cli
         if cli is None or not cli.server_is_ready():
+            self.add_log('DOCK', 'undock_robot action server not ready')
             return
+        self.add_log('DOCK', 'Sending Undock goal')
         goal = UndockRobot.Goal()
         goal.max_undocking_time = 30.0
         fut = cli.send_goal_async(goal)
-        fut.add_done_callback(lambda f: setattr(self, '_undock_goal_handle', f.result()))
+        fut.add_done_callback(self._on_undock_goal_resp)
+
+    def _on_undock_goal_resp(self, future):
+        try:
+            gh = future.result()
+        except Exception as exc:
+            self.add_log('DOCK', f'Undock goal failed: {exc}')
+            return
+        self._undock_goal_handle = gh
+        if not gh or not gh.accepted:
+            self.add_log('DOCK', 'Undock goal REJECTED by docking_server')
+            return
+        self.add_log('DOCK', 'Undock goal ACCEPTED')
+        gh.get_result_async().add_done_callback(self._on_undock_result)
+
+    def _on_undock_result(self, future):
+        try:
+            res = future.result().result
+            self.add_log('DOCK', f'Undock result: success={res.success}, code={res.error_code}, msg="{res.error_msg}"')
+        except Exception as exc:
+            self.add_log('DOCK', f'Undock result error: {exc}')
 
     def cancel_dock(self):
+        self.add_log('DOCK', 'Cancel dock/undock requested')
         if self._dock_goal_handle is not None:
             self._dock_goal_handle.cancel_goal_async()
         if self._undock_goal_handle is not None:
             self._undock_goal_handle.cancel_goal_async()
 
     def send_estop(self, active: bool):
+        self.add_log('UI', 'E-STOP triggered' if active else 'E-STOP reset sent')
         with self.lock:
             if self.estop_pub is not None:
                 self.estop_pub.publish(Bool(data=active))
@@ -229,7 +346,7 @@ class TeachPendantGUI:
         self.node = node
         self.root = tk.Tk()
         self.root.title('Robo Teach Pendant')
-        self.root.geometry('520x790')
+        self.root.geometry('540x920')
         self.root.configure(bg='#1e222a')
 
         self.jog_vx = 0.0
@@ -358,17 +475,34 @@ class TeachPendantGUI:
         tk.Button(dock_row, text='CLR FAULT', command=self.node.reset_fault, bg='#d19a66', fg='#1e222a', font=('Sans', 8, 'bold')).pack(side='right', padx=2)
         self.dock_label = ttk.Label(dock_frame, text='Dock: IDLE | Progress: 0% | Marker: —', font=('Monospace', 9))
         self.dock_label.pack(anchor='w')
+        self.idle_label = ttk.Label(dock_frame, text='Idle Timer: waiting...', font=('Monospace', 9))
+        self.idle_label.pack(anchor='w')
 
         # Waypoints / Teach & Playback
         wp = ttk.LabelFrame(self.root, text='Teach & Playback Waypoints', padding=8)
-        wp.pack(fill='both', expand=True, padx=10, pady=4)
-        self.wp_list = tk.Listbox(wp, height=5, bg='#1e222a', fg='#dcdfe4', font=('Monospace', 9))
-        self.wp_list.pack(fill='both', expand=True, pady=(0, 6))
+        wp.pack(fill='x', padx=10, pady=4)
+        self.wp_list = tk.Listbox(wp, height=4, bg='#1e222a', fg='#dcdfe4', font=('Monospace', 9))
+        self.wp_list.pack(fill='x', pady=(0, 6))
         wp_btns = ttk.Frame(wp)
         wp_btns.pack(fill='x')
         tk.Button(wp_btns, text='Teach Pose', command=self._teach_pose, bg='#61afef', fg='#1e222a', font=('Sans', 9, 'bold')).pack(side='left', padx=(0, 4))
         tk.Button(wp_btns, text='Go To Selected', command=self._goto_selected, bg='#98c379', fg='#1e222a', font=('Sans', 9, 'bold')).pack(side='left', padx=4)
         tk.Button(wp_btns, text='Clear', command=self._clear_wps, bg='#3e4451', fg='white').pack(side='right')
+
+        # Live Process Logs
+        log_frame = ttk.LabelFrame(self.root, text='Process Logs', padding=8)
+        log_frame.pack(fill='both', expand=True, padx=10, pady=4)
+        log_box_row = ttk.Frame(log_frame)
+        log_box_row.pack(fill='both', expand=True, pady=(0, 4))
+        self.log_text = tk.Text(
+            log_box_row, height=8, bg='#1e222a', fg='#dcdfe4',
+            font=('Monospace', 8), state='disabled', wrap='word',
+        )
+        log_scroll = ttk.Scrollbar(log_box_row, orient='vertical', command=self.log_text.yview)
+        self.log_text.configure(yscrollcommand=log_scroll.set)
+        self.log_text.pack(side='left', fill='both', expand=True)
+        log_scroll.pack(side='right', fill='y')
+        tk.Button(log_frame, text='Clear Logs', command=self._clear_logs, bg='#3e4451', fg='white', font=('Sans', 8)).pack(anchor='e')
 
     def _bind_keys(self):
         self.root.bind('<space>', lambda _e: self.emergency_stop())
@@ -436,6 +570,12 @@ class TeachPendantGUI:
     def _clear_wps(self):
         self.waypoints.clear()
         self.wp_list.delete(0, 'end')
+        self.node.add_log('UI', 'Cleared waypoints')
+
+    def _clear_logs(self):
+        self.log_text.configure(state='normal')
+        self.log_text.delete('1.0', 'end')
+        self.log_text.configure(state='disabled')
 
     def _goto_selected(self):
         sel = self.wp_list.curselection()
@@ -486,6 +626,29 @@ class TeachPendantGUI:
         mk = 'YES' if ds.get('marker_detected') else 'NO'
         err = ds.get('failure_reason') or 'none'
         self.dock_label.config(text=f"Dock: {ds.get('state', 'IDLE')} | {prog}% | Marker: {mk} | Err: {err}")
+
+        if ds.get('state') == 'DOCKED':
+            self.idle_label.config(text='Idle Timer: DOCKED')
+        elif not ds.get('auto_dock_on_idle', True):
+            self.idle_label.config(text='Idle Timer: auto-dock disabled')
+        elif ds.get('idle_timer_active'):
+            el = float(ds.get('idle_elapsed_sec', 0.0))
+            to = float(ds.get('idle_timeout_sec', 20.0))
+            rem = float(ds.get('idle_remaining_sec', max(0.0, to - el)))
+            self.idle_label.config(text=f'Idle Timer: {el:.1f}s / {to:.1f}s (Auto-dock in {rem:.1f}s)')
+        else:
+            owner = ds.get('owner', 'IDLE')
+            reason = f'owner={owner}' if owner != 'IDLE' else f"mode={st['control_mode']}"
+            self.idle_label.config(text=f'Idle Timer: paused ({reason})')
+
+        logs = self.node.pop_logs()
+        if logs:
+            self.log_text.configure(state='normal')
+            for line in logs:
+                self.log_text.insert('end', line + '\n')
+            self.log_text.see('end')
+            self.log_text.configure(state='disabled')
+
         self.root.after(50, self._tick)
 
     def run(self):

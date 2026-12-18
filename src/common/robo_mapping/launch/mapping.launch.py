@@ -34,7 +34,7 @@ def _namespaced_slam_config(cfg_path: str, ns: str) -> str:
 
 
 def generate_launch_description():
-    pkg_share = Path(get_package_share_directory('robo_diff_mapping'))
+    pkg_share = Path(get_package_share_directory('robo_mapping'))
     default_cfg = str(pkg_share / 'config' / 'mapper_params_online_async.yaml')
 
     def launch_setup(context):
@@ -59,9 +59,9 @@ def generate_launch_description():
             if Path(f'{slam_base}.posegraph').is_file() and Path(f'{slam_base}.data').is_file():
                 slam_params['map_file_name'] = slam_base
                 slam_params['map_start_at_dock'] = True
-                actions.append(LogInfo(msg=f'[robo_diff_mapping] Loading SLAM pose-graph from "{slam_base}" to continue mapping.'))
+                actions.append(LogInfo(msg=f'[robo_mapping] Loading SLAM pose-graph from "{slam_base}" to continue mapping.'))
             else:
-                actions.append(LogInfo(msg=f'[robo_diff_mapping] No pose-graph at "{slam_base}.posegraph/.data" yet; starting fresh SLAM map.'))
+                actions.append(LogInfo(msg=f'[robo_mapping] No pose-graph at "{slam_base}.posegraph/.data" yet; starting fresh SLAM map.'))
 
         slam_node = LifecycleNode(
             package='slam_toolbox',
@@ -108,7 +108,7 @@ def generate_launch_description():
                     save_base = str(src_maps_dir / 'room')
             save_interval = float(LaunchConfiguration('save_interval_sec').perform(context))
             actions.append(Node(
-                package='robo_diff_mapping',
+                package='robo_mapping',
                 executable='slam_map_sync.py',
                 name='slam_map_sync',
                 namespace=ns,

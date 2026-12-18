@@ -31,7 +31,7 @@ def _namespaced_nav_config(cfg_path: str, ns: str) -> str:
 
 def generate_launch_description():
     pkg_share = Path(get_package_share_directory('robo_diff_navigation'))
-    map_share = Path(get_package_share_directory('robo_diff_mapping'))
+    map_share = Path(get_package_share_directory('robo_mapping'))
     default_cfg = str(pkg_share / 'config' / 'nav2_params.yaml')
     default_map = str(map_share / 'maps' / 'room_map.yaml')
 

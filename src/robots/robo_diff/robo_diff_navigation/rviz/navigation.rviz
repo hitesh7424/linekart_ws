@@ -4,13 +4,10 @@ Panels:
     Name: Displays
     Property Tree Widget:
       Expanded:
-        - /Image1
-        - /Odometry1
         - /Odometry1/Shape1
-        - /LaserScan1
-        - /Path1
+        - /ArUco Marker Pose1
       Splitter Ratio: 0.5
-    Tree Height: 599
+    Tree Height: 819
   - Class: rviz_common/Views
     Expanded:
       - /Current View1
@@ -107,21 +104,6 @@ Visualization Manager:
           Show Axes: false
           Show Trail: false
           Value: true
-        ir_light_link:
-          Alpha: 1
-          Show Axes: false
-          Show Trail: false
-          Value: true
-        ir_mount_link:
-          Alpha: 1
-          Show Axes: false
-          Show Trail: false
-          Value: true
-        ir_sensor_link:
-          Alpha: 1
-          Show Axes: false
-          Show Trail: false
-          Value: true
         left_wheel_link:
           Alpha: 1
           Show Axes: false
@@ -156,98 +138,21 @@ Visualization Manager:
       Value: true
       Visual Enabled: true
     - Class: rviz_default_plugins/TF
-      Enabled: true
+      Enabled: false
       Filter (blacklist): ""
       Filter (whitelist): ""
       Frame Timeout: 15
       Frames:
         All Enabled: true
-        base_footprint:
-          Value: true
-        base_link:
-          Value: true
-        camera_center_link:
-          Value: true
-        camera_center_optical_frame:
-          Value: true
-        camera_left_link:
-          Value: true
-        camera_left_optical_frame:
-          Value: true
-        camera_link:
-          Value: true
-        camera_right_link:
-          Value: true
-        camera_right_optical_frame:
-          Value: true
-        chassis_link:
-          Value: true
-        front_caster_link:
-          Value: true
-        imu_link:
-          Value: true
-        ir_light_link:
-          Value: true
-        ir_mount_link:
-          Value: true
-        ir_sensor_link:
-          Value: true
-        left_wheel_link:
-          Value: true
-        lidar_link:
-          Value: true
-        map:
-          Value: true
-        odom:
-          Value: true
-        rear_caster_link:
-          Value: true
-        right_wheel_link:
-          Value: true
-        top_plate_link:
-          Value: true
       Marker Scale: 1
       Name: TF
       Show Arrows: true
       Show Axes: true
       Show Names: false
       Tree:
-        map:
-          odom:
-            base_footprint:
-              base_link:
-                chassis_link:
-                  camera_link:
-                    camera_center_link:
-                      camera_center_optical_frame:
-                        {}
-                    camera_left_link:
-                      camera_left_optical_frame:
-                        {}
-                    camera_right_link:
-                      camera_right_optical_frame:
-                        {}
-                  front_caster_link:
-                    {}
-                  imu_link:
-                    {}
-                  ir_mount_link:
-                    ir_light_link:
-                      {}
-                    ir_sensor_link:
-                      {}
-                  left_wheel_link:
-                    {}
-                  lidar_link:
-                    {}
-                  rear_caster_link:
-                    {}
-                  right_wheel_link:
-                    {}
-                  top_plate_link:
-                    {}
+        {}
       Update Interval: 0
-      Value: true
+      Value: false
     - Alpha: 0.699999988079071
       Binary representation: false
       Binary threshold: 100
@@ -272,7 +177,7 @@ Visualization Manager:
       Use Timestamp: false
       Value: true
     - Class: rviz_default_plugins/Image
-      Enabled: true
+      Enabled: false
       Max Value: 1
       Median window: 5
       Min Value: 0
@@ -285,7 +190,7 @@ Visualization Manager:
         Reliability Policy: Reliable
         Transport Override: ""
         Value: /camera/center/image_raw
-      Value: true
+      Value: false
     - Alpha: 0.699999988079071
       Binary representation: false
       Binary threshold: 100
@@ -341,7 +246,7 @@ Visualization Manager:
           Scale: 1
           Value: true
         Value: true
-      Enabled: true
+      Enabled: false
       Keep: 100
       Name: Odometry
       Position Tolerance: 0.10000000149011612
@@ -362,7 +267,7 @@ Visualization Manager:
         History Policy: Keep Last
         Reliability Policy: Reliable
         Value: /odom
-      Value: true
+      Value: false
     - Angle Tolerance: 0.10000000149011612
       Class: rviz_default_plugins/Odometry
       Covariance:
@@ -462,11 +367,14 @@ Visualization Manager:
         Filter size: 10
         History Policy: Keep Last
         Reliability Policy: Reliable
-        Value: /transformed_global_plan
+        Value: /plan
       Value: true
     - Class: rviz_default_plugins/MarkerArray
       Enabled: true
       Name: Docking Targets
+      Namespaces:
+        Value: true
+        robo_diff_docking: true
       Topic:
         Depth: 5
         Durability Policy: Volatile
@@ -474,25 +382,39 @@ Visualization Manager:
         Reliability Policy: Reliable
         Value: /docking/markers
       Value: true
-    - Class: rviz_default_plugins/Pose
+    - Alpha: 1
+      Axes Length: 0.20000000298023224
+      Axes Radius: 0.03999999910593033
+      Class: rviz_default_plugins/Pose
+      Color: 255; 25; 0
       Enabled: true
+      Head Length: 0.30000001192092896
+      Head Radius: 0.10000000149011612
       Name: ArUco Marker Pose
+      Shaft Length: 1
+      Shaft Radius: 0.05000000074505806
       Shape: Axes
       Topic:
         Depth: 5
         Durability Policy: Volatile
+        Filter size: 10
         History Policy: Keep Last
         Reliability Policy: Reliable
         Value: /perception/aruco/pose
       Value: true
     - Class: rviz_default_plugins/Image
       Enabled: false
+      Max Value: 1
+      Median window: 5
+      Min Value: 0
       Name: Center Wide Camera (ArUco Debug)
+      Normalize Range: true
       Topic:
         Depth: 5
         Durability Policy: Volatile
         History Policy: Keep Last
         Reliability Policy: Best Effort
+        Transport Override: ""
         Value: /perception/aruco/debug_image
       Value: false
   Enabled: true
@@ -518,27 +440,29 @@ Visualization Manager:
   Views:
     Current:
       Class: rviz_default_plugins/Orbit
-      Distance: 9.209648132324219
+      Distance: 11.000896453857422
       Enable Stereo Rendering:
         Stereo Eye Separation: 0.05999999865889549
         Stereo Focal Distance: 1
         Swap Stereo Eyes: false
         Value: false
       Focal Point:
-        X: 1.3874478340148926
-        Y: -2.1087634563446045
-        Z: -0.3420434594154358
+        X: 1.7403321266174316
+        Y: 0.4374413788318634
+        Z: 0.1927383840084076
       Focal Shape Fixed Size: true
       Focal Shape Size: 0.05000000074505806
       Invert Z Axis: false
       Name: Current View
       Near Clip Distance: 0.009999999776482582
-      Pitch: 1.2753978967666626
+      Pitch: 1.1453980207443237
       Target Frame: <Fixed Frame>
       Value: Orbit (rviz_default_plugins)
-      Yaw: 4.330391883850098
+      Yaw: 4.355383396148682
     Saved: ~
 Window Geometry:
+  Center Wide Camera (ArUco Debug):
+    collapsed: false
   Displays:
     collapsed: false
   Height: 1043
@@ -546,7 +470,7 @@ Window Geometry:
   Hide Right Dock: false
   Image:
     collapsed: false
-  QMainWindow State: 000000ff00000000fd0000000100000000000001c2000003b7fc0200000004fb000000100044006900730070006c006100790073010000003e000002db000000ca00fffffffb0000000a0056006900650077007300000002b500000140000000a600fffffffb0000000a0049006d006100670065010000031f000000d60000001600fffffffb0000001800530074006500720065006f0020004400650070007400680000000329000000cc0000001600ffffff000005b8000003b700000004000000040000000800000008fc0000000100000002000000010000000a0054006f006f006c00730100000000ffffffff0000000000000000
+  QMainWindow State: 000000ff00000000fd0000000100000000000001c2000003b7fc0200000005fb000000100044006900730070006c006100790073010000003e000003b7000000ca00fffffffb0000000a0056006900650077007300000002b500000140000000a600fffffffb0000000a0049006d006100670065000000031f000000d60000001600fffffffb0000001800530074006500720065006f0020004400650070007400680000000329000000cc0000001600fffffffb0000004000430065006e00740065007200200057006900640065002000430061006d006500720061002000280041007200550063006f00200044006500620075006700290000000000ffffffff0000001600ffffff000005b8000003b700000004000000040000000800000008fc0000000100000002000000010000000a0054006f006f006c00730100000000ffffffff0000000000000000
   Stereo Depth:
     collapsed: false
   Views:

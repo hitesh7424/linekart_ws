@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.10)
-project(robo_diff_mapping)
+project(robo_mapping)
 
 find_package(ament_cmake REQUIRED)
 

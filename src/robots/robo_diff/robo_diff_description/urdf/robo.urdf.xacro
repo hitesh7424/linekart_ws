@@ -7,6 +7,7 @@
   <xacro:arg name="enable_ir_module" default="true"/>
   <xacro:arg name="enable_lidar" default="true"/>
   <xacro:arg name="enable_stereo_camera" default="true"/>
+  <xacro:arg name="enable_rear_camera" default="true"/>
   <xacro:arg name="enable_imu" default="true"/>
 
   <xacro:property name="ns" value="$(arg robot_namespace)"/>
@@ -29,6 +30,7 @@
     tf_prefix="${tf_prefix}"
     enable_lidar="$(arg enable_lidar)"
     enable_stereo_camera="$(arg enable_stereo_camera)"
+    enable_rear_camera="$(arg enable_rear_camera)"
     enable_ir_module="$(arg enable_ir_module)"
     enable_imu="$(arg enable_imu)"/>
 

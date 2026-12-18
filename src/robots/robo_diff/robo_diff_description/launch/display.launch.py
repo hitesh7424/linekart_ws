@@ -52,6 +52,7 @@ def generate_launch_description():
                 ' enable_ir_module:=', LaunchConfiguration('enable_ir_module').perform(context),
                 ' enable_lidar:=', LaunchConfiguration('enable_lidar').perform(context),
                 ' enable_stereo_camera:=', LaunchConfiguration('enable_stereo_camera').perform(context),
+                ' enable_rear_camera:=', LaunchConfiguration('enable_rear_camera').perform(context),
                 ' enable_imu:=', LaunchConfiguration('enable_imu').perform(context),
             ]
             robot_description = ParameterValue(
@@ -101,6 +102,7 @@ def generate_launch_description():
         DeclareLaunchArgument('enable_ir_module', default_value='true'),
         DeclareLaunchArgument('enable_lidar', default_value='true'),
         DeclareLaunchArgument('enable_stereo_camera', default_value='true'),
+        DeclareLaunchArgument('enable_rear_camera', default_value='true'),
         DeclareLaunchArgument('enable_imu', default_value='true'),
         OpaqueFunction(function=launch_setup),
     ])

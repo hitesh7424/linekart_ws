@@ -3,9 +3,9 @@ aruco_detector:
     dictionary: DICT_4X4_50
     target_marker_id: 0
     marker_size_m: 0.075
-    image_topic: camera/center/image_raw
-    camera_info_topic: camera/center/camera_info
-    optical_frame: camera_center_optical_frame
+    image_topic: camera/rear/image_raw
+    camera_info_topic: camera/rear/camera_info
+    optical_frame: rear_camera_optical_frame
     max_reprojection_error_px: 3.0
     max_image_age_sec: 1.0
     publish_debug_image: true

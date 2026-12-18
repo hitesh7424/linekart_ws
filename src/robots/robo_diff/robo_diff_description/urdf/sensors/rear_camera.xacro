@@ -1,0 +1,77 @@
+<?xml version="1.0"?>
+<robot xmlns:xacro="http://www.ros.org/wiki/xacro">
+  <!-- 5MP Raspberry Pi Camera Module Rev 1.3 (OV5647, 53.5 deg H-FOV) mounted at rear (-X) -->
+  <xacro:macro name="rear_camera" params="parent:=chassis_link ns_prefix:='' tf_prefix:=''">
+    <link name="rear_camera_link">
+      <inertial>
+        <origin xyz="-0.1203388318430419 0.0 0.03157179676972444" rpy="0 0 0"/>
+        <mass value="0.008"/>
+        <inertia ixx="2.5e-6" ixy="0" ixz="0"
+                 iyy="4.0e-7" iyz="0" izz="2.4e-6"/>
+      </inertial>
+      <visual>
+        <origin xyz="0 0 0" rpy="0 0 0"/>
+        <geometry><mesh filename="package://robo_diff_description/meshes/robo_urdf-rear_camera_link.stl"/></geometry>
+        <material name="rear_camera_black">
+          <color rgba="0.13333334028720856 0.14901961386203766 0.16862745583057404 1.0"/>
+        </material>
+      </visual>
+      <collision>
+        <origin xyz="0 0 0" rpy="0 0 0"/>
+        <geometry><mesh filename="package://robo_diff_description/meshes/robo_urdf-rear_camera_link.stl"/></geometry>
+      </collision>
+    </link>
+
+    <joint name="rear_camera_joint" type="fixed">
+      <parent link="${parent}"/>
+      <child link="rear_camera_link"/>
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+    </joint>
+
+    <link name="rear_camera_optical_link"/>
+    <joint name="rear_camera_optical_link_joint" type="fixed">
+      <parent link="rear_camera_link"/>
+      <child link="rear_camera_optical_link"/>
+      <origin xyz="-0.1271 0.0 0.0316" rpy="0 0 3.141592653589793"/>
+    </joint>
+
+    <link name="rear_camera_optical_frame"/>
+    <joint name="rear_camera_optical_joint" type="fixed">
+      <parent link="rear_camera_optical_link"/>
+      <child link="rear_camera_optical_frame"/>
+      <origin xyz="0 0 0" rpy="-1.5707963267948966 0 -1.5707963267948966"/>
+    </joint>
+
+    <gazebo reference="rear_camera_optical_link">
+      <sensor name="rpi_cam_rev13_rear" type="camera">
+        <pose>0 0 0 0 0 0</pose>
+        <topic>${ns_prefix}/camera/rear/image_raw</topic>
+        <camera_info_topic>${ns_prefix}/camera/rear/camera_info</camera_info_topic>
+        <gz_frame_id>${tf_prefix}rear_camera_optical_frame</gz_frame_id>
+        <update_rate>30</update_rate>
+        <always_on>1</always_on>
+        <visualize>true</visualize>
+        <camera>
+          <horizontal_fov>0.93375115</horizontal_fov>
+          <image>
+            <width>1296</width>
+            <height>972</height>
+            <format>R8G8B8</format>
+          </image>
+          <clip>
+            <near>0.05</near>
+            <far>20.0</far>
+          </clip>
+          <distortion>
+            <k1>0.0</k1>
+            <k2>0.0</k2>
+            <k3>0.0</k3>
+            <p1>0.0</p1>
+            <p2>0.0</p2>
+            <center>0.5 0.5</center>
+          </distortion>
+        </camera>
+      </sensor>
+    </gazebo>
+  </xacro:macro>
+</robot>

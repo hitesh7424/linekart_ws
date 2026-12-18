@@ -28,7 +28,7 @@ ros2 launch robo_bringup bringup.launch.py mode:=mapping teach_pendant:=true
 Save the generated map (named after the world, e.g. `room` or `empty`, so `map:=auto` loads it automatically):
 
 ```bash
-ros2 run nav2_map_server map_saver_cli -f ~/robo_ws/src/robots/robo_diff/robo_diff_mapping/maps/room --ros-args -p use_sim_time:=true
+ros2 run nav2_map_server map_saver_cli -f ~/robo_ws/src/common/robo_mapping/maps/room --ros-args -p use_sim_time:=true
 ```
 
 ## 3. Autonomous Navigation (Nav2)

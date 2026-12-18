@@ -17,7 +17,7 @@
 ## Navigation & Mapping
 
 - **Error: `Navigation requires an existing map YAML file for world "..."`:**
-  `bringup.launch.py` rejects `mode:=navigation` when `map:=auto` does not match a saved `<world>.yaml` in `robo_diff_mapping/maps/`. Pass `map:=/path/to/map.yaml` or run `mode:=slam_nav`.
+  `bringup.launch.py` rejects `mode:=navigation` when `map:=auto` does not match a saved `<world>.yaml` in `robo_mapping/maps/`. Pass `map:=/path/to/map.yaml` or run `mode:=slam_nav`.
 - **TF / `odom -> base_footprint` conflict:**
   When `localization:=true` (default in `mapping`, `navigation`, `slam_nav`), Gazebo's `publish_odom_tf` is automatically disabled so `ekf_filter_node` owns `odom -> base_footprint`. Do not launch `gazebo.launch.py` with `publish_odom_tf:=true` alongside `localization.launch.py`.
 

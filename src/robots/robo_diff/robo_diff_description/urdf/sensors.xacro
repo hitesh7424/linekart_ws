@@ -2,15 +2,19 @@
 <robot xmlns:xacro="http://www.ros.org/wiki/xacro">
   <xacro:include filename="sensors/ydlidar_x2.xacro"/>
   <xacro:include filename="sensors/stereo_camera.xacro"/>
+  <xacro:include filename="sensors/rear_camera.xacro"/>
   <xacro:include filename="sensors/ir_module.xacro"/>
   <xacro:include filename="sensors/imu.xacro"/>
 
-  <xacro:macro name="sensors" params="parent:=chassis_link ns_prefix:='' tf_prefix:='' enable_lidar:=true enable_stereo_camera:=true enable_ir_module:=true enable_imu:=true">
+  <xacro:macro name="sensors" params="parent:=chassis_link ns_prefix:='' tf_prefix:='' enable_lidar:=true enable_stereo_camera:=true enable_rear_camera:=true enable_ir_module:=true enable_imu:=true">
     <xacro:if value="${enable_lidar}">
       <xacro:ydlidar_x2 parent="${parent}" ns_prefix="${ns_prefix}" tf_prefix="${tf_prefix}"/>
     </xacro:if>
     <xacro:if value="${enable_stereo_camera}">
       <xacro:stereo_camera parent="${parent}" ns_prefix="${ns_prefix}" tf_prefix="${tf_prefix}"/>
+    </xacro:if>
+    <xacro:if value="${enable_rear_camera}">
+      <xacro:rear_camera parent="${parent}" ns_prefix="${ns_prefix}" tf_prefix="${tf_prefix}"/>
     </xacro:if>
     <xacro:if value="${enable_ir_module}">
       <xacro:ir_module parent="${parent}" ns_prefix="${ns_prefix}" tf_prefix="${tf_prefix}"/>

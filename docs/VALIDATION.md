@@ -44,7 +44,7 @@ npm test
 | :--- | :--- | :--- |
 | EKF (`robo_diff_localization`) | Stationary drift | `0.000000 m` |
 | EKF (`robo_diff_localization`) | Position / yaw diff vs. raw `/odom` | `0.0008 m` / `0.01°` |
-| SLAM (`robo_diff_mapping`) | Room map resolution & size | `140 × 107` @ `0.05 m/px` |
+| SLAM (`robo_mapping`) | Room map resolution & size | `140 × 107` @ `0.05 m/px` |
 | Nav2 (`robo_diff_navigation`) | Goal position error | `0.121–0.167 m` |
 | Safety (`robo_diff_control`) | E-stop stopping distance | `1.8–5.4 mm` |
 | ArUco (`robo_diff_perception`) | Reprojection error | `0.146–0.264 px` |

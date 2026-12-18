@@ -4,6 +4,8 @@ All workspace change log entries are preserved here.
 
 ### `src/common/` & `src/robots/` Reorganization (`robo_diff`) (2026-12-18)
 
+- Moved `robo_diff_mapping` into `src/common/robo_mapping` (`robo_mapping`) as a common workspace package.
+- Added dedicated `src/common/robo_bringup/launch/diff.launch.py` for `robo_diff` and made `bringup.launch.py` a `robot_type` dispatcher.
 - Reorganized `src/` into `src/common/` (`robo_bringup`, `robo_gazebo`) and `src/robots/` (`robo_diff/`, `robo_mecc/`, `robo_mani/`, `robo_dron/`).
 - Renamed `diff_robo_*` packages to `robo_diff_*` (`robo_diff_description`, `robo_diff_control`, `robo_diff_perception`, `robo_diff_localization`, `robo_diff_mapping`, `robo_diff_navigation`, `robo_diff_docking`, `robo_diff_teleop`, `robo_diff_web_bridge`), and updated URDF `<robot name="robo_diff">`, `robot_type:=robo_diff`, launch files, `package.xml`, and `CMakeLists.txt`.
 - Updated `website/` (`description.mjs`, `model.js`, `simulation.js`, `index.html`, `README.md`), `.vercelignore`, `test_workspace_integration.py` (`WS_SRC`, `COMMON_SRC`, `ROBOTS_SRC`, `DIFF_SRC`), `docs/ARCHITECTURE.md`, and `commands.md`.

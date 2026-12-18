@@ -1,6 +1,6 @@
 # Usage & Operation Guide
 
-All primary simulation, visualization, mapping, navigation, and hardware workflows are launched through `robo_bringup/launch/bringup.launch.py`.
+All primary simulation, visualization, mapping, navigation, and hardware workflows are launched through `robo_bringup/launch/diff.launch.py` (or the top-level dispatcher `robo_bringup/launch/bringup.launch.py`, which defaults to `robot_type:=robo_diff`).
 
 Always source the workspace before launching:
 
@@ -28,7 +28,7 @@ Add `headless:=true` to run Gazebo without its GUI (and skip RViz in preset mode
 | Argument | Default | Description |
 | :--- | :--- | :--- |
 | `world` | `robo_gazebo/worlds/room.sdf` | Gazebo world SDF path |
-| `map` | `auto` | Map YAML path, or `auto` to match `<world_stem>.yaml` in `robo_diff_mapping/maps/` |
+| `map` | `auto` | Map YAML path, or `auto` to match `<world_stem>.yaml` in `robo_mapping/maps/` |
 | `auto_save_map` | `auto` | Periodically sync SLAM map (`slam_map_sync.py`); enabled automatically in `slam_nav` |
 | `robot_namespace` | `""` | Optional ROS namespace (e.g., `robot_namespace:=robo1`) |
 | `robot_name` | `robo_diff` | Gazebo entity name (overridden by `robot_namespace` if set) |
@@ -60,7 +60,7 @@ Save the generated map (named after the world so `map:=auto` resolves it automat
 
 ```bash
 ros2 run nav2_map_server map_saver_cli \
-  -f ~/robo_ws/src/robots/robo_diff/robo_diff_mapping/maps/room \
+  -f ~/robo_ws/src/common/robo_mapping/maps/room \
   --ros-args -p use_sim_time:=true
 ```
 

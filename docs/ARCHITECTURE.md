@@ -7,7 +7,8 @@ robo_ws/
 ├── src/
 │   ├── common/
 │   │   ├── robo_bringup/           # Unified top-level launch & integration tests
-│   │   └── robo_gazebo/            # Gazebo worlds (empty, room), room_model_v1, ros_gz_bridge, spawner
+│   │   ├── robo_gazebo/            # Gazebo worlds (empty, room), room_model_v1, ros_gz_bridge, spawner
+│   │   └── robo_mapping/           # SLAM Toolbox online async mapping + saved maps
 │   └── robots/
 │       ├── robo_diff/
 │       │   ├── robo_diff_description/   # URDF/Xacro, STL meshes, materials, RViz configs, display launch
@@ -16,7 +17,6 @@ robo_ws/
 │       │   ├── robo_diff_teleop/        # Desktop teach pendant GUI (teach_pendant.py)
 │       │   ├── robo_diff_web_bridge/    # Localhost rosbridge_server + web_control.py relay
 │       │   ├── robo_diff_localization/  # 2D EKF sensor fusion (robot_localization ekf_node)
-│       │   ├── robo_diff_mapping/       # SLAM Toolbox online async mapping + saved maps
 │       │   ├── robo_diff_navigation/    # Nav2 stack + nav_safety_bridge
 │       │   └── robo_diff_docking/       # Autonomous ArUco-guided docking & undocking
 │       ├── robo_mecc/                   # Future mecanum-drive robot packages

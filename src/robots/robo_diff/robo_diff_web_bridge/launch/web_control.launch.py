@@ -36,6 +36,7 @@ def setup(context):
         '/camera/left/image_raw',
         '/camera/right/image_raw',
         '/camera/depth/image_raw',
+        '/camera/rear/image_raw',
         '/perception/aruco/debug_image',
         '/imu/data',
         '/tf',

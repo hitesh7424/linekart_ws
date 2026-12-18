@@ -41,6 +41,7 @@ class DockingServer(Node):
         self.declare_parameter('forward_obstacle_stop_m', 0.18)
         self.declare_parameter('rear_obstacle_stop_m', 0.20)
         self.declare_parameter('control_rate_hz', 20.0)
+        self.declare_parameter('reverse_dock', True)
         self.declare_parameter('auto_dock_on_idle', True)
         self.declare_parameter('idle_dock_timeout_sec', 20.0)
 
@@ -53,6 +54,7 @@ class DockingServer(Node):
         self.fwd_stop_m = float(self.get_parameter('forward_obstacle_stop_m').value)
         self.rear_stop_m = float(self.get_parameter('rear_obstacle_stop_m').value)
         self.dt = 1.0 / max(5.0, float(self.get_parameter('control_rate_hz').value))
+        self.reverse_dock = bool(self.get_parameter('reverse_dock').value)
         self.auto_dock_on_idle = bool(self.get_parameter('auto_dock_on_idle').value)
         self.idle_dock_timeout = float(self.get_parameter('idle_dock_timeout_sec').value)
         self.last_activity_at = time.monotonic()
@@ -69,6 +71,7 @@ class DockingServer(Node):
         # Telemetry state
         self.control_mode = 'UNKNOWN'
         self.odom_pose = None
+        self.docked_odom_pose = None
         self.odom_vel = (0.0, 0.0)
         self.odom_at = -math.inf
         self.loc_at = -math.inf
@@ -160,6 +163,17 @@ class DockingServer(Node):
         self.odom_at = time.monotonic()
         if abs(self.odom_vel[0]) > 0.02 or abs(self.odom_vel[1]) > 0.04:
             self.last_activity_at = self.odom_at
+            if self.state_label == 'DOCKED' and self.owner == 'IDLE':
+                moved_away = (
+                    self.docked_odom_pose is None
+                    or math.hypot(p.x - self.docked_odom_pose[0], p.y - self.docked_odom_pose[1]) > 0.15
+                )
+                if moved_away or abs(self.odom_vel[0]) > 0.03:
+                    self.state_label = 'UNDOCKED'
+                    self.alignment_ok = False
+                    self.progress = 0.0
+                    self.docked_odom_pose = None
+                    self.get_logger().info('Robot moved away from dock; cleared DOCKED state')
 
     def _on_loc(self, _msg: Odometry) -> None:
         self.loc_at = time.monotonic()
@@ -206,7 +220,7 @@ class DockingServer(Node):
         if (
             self.owner != 'IDLE'
             or self.state_label == 'DOCKED'
-            or self.control_mode != 'MANUAL'
+            or self.control_mode != 'AUTONOMOUS'
             or (now - self.loc_at) > 2.0
         ):
             self.last_activity_at = now
@@ -248,8 +262,19 @@ class DockingServer(Node):
         self.dock_cmd_pub.publish(Twist())
 
     def _publish_telemetry(self) -> None:
+        now = time.monotonic()
         aruco = self.aruco_status or {}
-        fresh_aruco = (time.monotonic() - self.aruco_at) < 1.0
+        fresh_aruco = (now - self.aruco_at) < 1.0
+        idle_active = (
+            self.auto_dock_on_idle
+            and not self.auto_dock_pending
+            and self.owner == 'IDLE'
+            and self.state_label != 'DOCKED'
+            and self.control_mode == 'AUTONOMOUS'
+            and (now - self.loc_at) <= 2.0
+        )
+        idle_elapsed = max(0.0, now - self.last_activity_at) if idle_active else 0.0
+        idle_remaining = max(0.0, self.idle_dock_timeout - idle_elapsed) if idle_active else self.idle_dock_timeout
         payload = {
             'state': self.state_label,
             'owner': self.owner,
@@ -262,6 +287,11 @@ class DockingServer(Node):
             'lateral_error_m': aruco.get('lateral_offset_m') if fresh_aruco else None,
             'forward_distance_m': aruco.get('forward_z_m') if fresh_aruco else None,
             'yaw_error_rad': aruco.get('yaw_rad') if fresh_aruco else None,
+            'auto_dock_on_idle': self.auto_dock_on_idle,
+            'idle_timer_active': bool(idle_active),
+            'idle_elapsed_sec': round(idle_elapsed, 1),
+            'idle_timeout_sec': round(self.idle_dock_timeout, 1),
+            'idle_remaining_sec': round(idle_remaining, 1),
             'contact_note': 'pose_and_sensor_verified_no_electrical_contact_sensor',
         }
         self.status_pub.publish(String(data=json.dumps(payload)))
@@ -500,9 +530,11 @@ class DockingServer(Node):
                     )
 
                 # Collision protection during final approach (allow docking station face only near target)
-                if (time.monotonic() - self.scan_at) < 1.0 and self.fwd_min_scan < self.fwd_stop_m and fwd_z > (target_dist + 0.06):
+                approach_scan = self.rear_min_scan if self.reverse_dock else self.fwd_min_scan
+                approach_stop = self.rear_stop_m if self.reverse_dock else self.fwd_stop_m
+                if (time.monotonic() - self.scan_at) < 1.0 and approach_scan < approach_stop and fwd_z > (target_dist + 0.06):
                     self._stop_drive()
-                    self.failure_reason = f'obstacle_blocking_approach:{self.fwd_min_scan:.2f}m'
+                    self.failure_reason = f'obstacle_blocking_approach:{approach_scan:.2f}m'
                     goal_handle.abort()
                     return self._dock_result(False, DockRobot.Result.FAILED_TO_CONTROL, self.failure_reason)
 
@@ -528,7 +560,8 @@ class DockingServer(Node):
                 tw = Twist()
                 max_spd = float(st['approach_speed_mps'])
                 if remaining > 0.0 and abs(bearing) <= 0.18:
-                    tw.linear.x = max(0.04, min(max_spd, 0.45 * remaining))
+                    spd = max(0.04, min(max_spd, 0.45 * remaining))
+                    tw.linear.x = -spd if self.reverse_dock else spd
                 else:
                     tw.linear.x = 0.0
                 tw.angular.z = 0.0 if abs(bearing) < 0.02 else max(-0.25, min(0.25, -0.8 * bearing))
@@ -553,7 +586,7 @@ class DockingServer(Node):
                     if moved >= seat_dist:
                         break
                     tw = Twist()
-                    tw.linear.x = 0.05
+                    tw.linear.x = -0.05 if self.reverse_dock else 0.05
                     self.dock_cmd_pub.publish(tw)
                     time.sleep(self.dt)
 
@@ -569,6 +602,7 @@ class DockingServer(Node):
                     return self._dock_result(False, DockRobot.Result.FAILED_TO_CONTROL, self.failure_reason)
 
             self.state_label = 'DOCKED'
+            self.docked_odom_pose = self.odom_pose
             self.progress = 1.0
             self.alignment_ok = True
             goal_handle.succeed()
@@ -580,6 +614,7 @@ class DockingServer(Node):
 
     def _execute_undock(self, goal_handle):
         st = self.stations.get(self.active_station_id, next(iter(self.stations.values())))
+        self.docked_odom_pose = None
         self.failure_reason = ''
         start_t = time.monotonic()
 
@@ -618,9 +653,11 @@ class DockingServer(Node):
                     self.failure_reason = 'undock_timeout'
                     goal_handle.abort()
                     return self._undock_result(False, DockRobot.Result.TIMEOUT, self.failure_reason)
-                if (time.monotonic() - self.scan_at) < 1.0 and self.rear_min_scan < self.rear_stop_m:
+                undock_scan = self.fwd_min_scan if self.reverse_dock else self.rear_min_scan
+                undock_stop = self.fwd_stop_m if self.reverse_dock else self.rear_stop_m
+                if (time.monotonic() - self.scan_at) < 1.0 and undock_scan < undock_stop:
                     self._stop_drive()
-                    self.failure_reason = f'rear_obstacle_detected:{self.rear_min_scan:.2f}m'
+                    self.failure_reason = f'undock_obstacle_detected:{undock_scan:.2f}m'
                     goal_handle.abort()
                     return self._undock_result(False, DockRobot.Result.FAILED_TO_CONTROL, self.failure_reason)
 
@@ -630,13 +667,14 @@ class DockingServer(Node):
                     break
 
                 tw = Twist()
-                tw.linear.x = -abs(speed)
+                tw.linear.x = abs(speed) if self.reverse_dock else -abs(speed)
                 self.dock_cmd_pub.publish(tw)
                 time.sleep(self.dt)
 
             self._stop_drive()
             self.state_label = 'UNDOCKED'
-            self.progress = 1.0
+            self.progress = 0.0
+            self.alignment_ok = False
             goal_handle.succeed()
             return self._undock_result(True, DockRobot.Result.NONE, 'undocked')
         finally:

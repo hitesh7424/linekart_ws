@@ -7,4 +7,5 @@ attachments:
   enable_ir_module: true
   enable_lidar: true
   enable_stereo_camera: true
+  enable_rear_camera: true
   enable_imu: true

@@ -17,7 +17,7 @@ class TestWorkspaceIntegration(unittest.TestCase):
         scripts = [
             DIFF_SRC / 'robo_diff_control' / 'scripts' / 'safety_controller.py',
             DIFF_SRC / 'robo_diff_docking' / 'scripts' / 'docking_server.py',
-            DIFF_SRC / 'robo_diff_mapping' / 'scripts' / 'slam_map_sync.py',
+            COMMON_SRC / 'robo_mapping' / 'scripts' / 'slam_map_sync.py',
             DIFF_SRC / 'robo_diff_perception' / 'scripts' / 'aruco_detector.py',
             DIFF_SRC / 'robo_diff_perception' / 'scripts' / 'line_detector.py',
             DIFF_SRC / 'robo_diff_perception' / 'scripts' / 'stereo_depth.py',
@@ -36,10 +36,10 @@ class TestWorkspaceIntegration(unittest.TestCase):
             DIFF_SRC / 'robo_diff_description' / 'config' / 'robot_modules.yaml',
             DIFF_SRC / 'robo_diff_docking' / 'config' / 'docking_stations.yaml',
             DIFF_SRC / 'robo_diff_localization' / 'config' / 'ekf.yaml',
-            DIFF_SRC / 'robo_diff_mapping' / 'config' / 'mapper_params_online_async.yaml',
-            DIFF_SRC / 'robo_diff_mapping' / 'maps' / 'room.yaml',
-            DIFF_SRC / 'robo_diff_mapping' / 'maps' / 'empty.yaml',
-            DIFF_SRC / 'robo_diff_mapping' / 'maps' / 'room_map.yaml',
+            COMMON_SRC / 'robo_mapping' / 'config' / 'mapper_params_online_async.yaml',
+            COMMON_SRC / 'robo_mapping' / 'maps' / 'room.yaml',
+            COMMON_SRC / 'robo_mapping' / 'maps' / 'empty.yaml',
+            COMMON_SRC / 'robo_mapping' / 'maps' / 'room_map.yaml',
             DIFF_SRC / 'robo_diff_navigation' / 'config' / 'nav2_params.yaml',
             DIFF_SRC / 'robo_diff_perception' / 'config' / 'aruco_detector.yaml',
             DIFF_SRC / 'robo_diff_perception' / 'config' / 'line_detector.yaml',
@@ -73,12 +73,13 @@ class TestWorkspaceIntegration(unittest.TestCase):
     def test_launch_files_loadable(self):
         launches = [
             COMMON_SRC / 'robo_bringup' / 'launch' / 'bringup.launch.py',
+            COMMON_SRC / 'robo_bringup' / 'launch' / 'diff.launch.py',
             DIFF_SRC / 'robo_diff_control' / 'launch' / 'control.launch.py',
             DIFF_SRC / 'robo_diff_description' / 'launch' / 'display.launch.py',
             DIFF_SRC / 'robo_diff_docking' / 'launch' / 'docking.launch.py',
             COMMON_SRC / 'robo_gazebo' / 'launch' / 'gazebo.launch.py',
             DIFF_SRC / 'robo_diff_localization' / 'launch' / 'localization.launch.py',
-            DIFF_SRC / 'robo_diff_mapping' / 'launch' / 'mapping.launch.py',
+            COMMON_SRC / 'robo_mapping' / 'launch' / 'mapping.launch.py',
             DIFF_SRC / 'robo_diff_navigation' / 'launch' / 'navigation.launch.py',
             DIFF_SRC / 'robo_diff_perception' / 'launch' / 'perception.launch.py',
             DIFF_SRC / 'robo_diff_teleop' / 'launch' / 'teach_pendant.launch.py',
@@ -127,7 +128,7 @@ class TestWorkspaceIntegration(unittest.TestCase):
                 'python3 -c "'
                 'import importlib.util; '
                 'from launch import LaunchContext; '
-                'spec = importlib.util.spec_from_file_location(\\"b\\", \\"' + str(COMMON_SRC / 'robo_bringup' / 'launch' / 'bringup.launch.py') + '\\"); '
+                'spec = importlib.util.spec_from_file_location(\\"b\\", \\"' + str(COMMON_SRC / 'robo_bringup' / 'launch' / 'diff.launch.py') + '\\"); '
                 'm = importlib.util.module_from_spec(spec); spec.loader.exec_module(m); '
                 'ld = m.generate_launch_description(); '
                 'ctx = LaunchContext(); '
