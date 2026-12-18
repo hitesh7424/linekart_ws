@@ -6,7 +6,7 @@ import { promisify } from "node:util";
 
 const run = promisify(execFile);
 
-const model = fileURLToPath(new URL("../src/diff_robo/diff_robo_description/urdf/robo.urdf.xacro", import.meta.url));
+const model = fileURLToPath(new URL("../src/robots/robo_diff/robo_diff_description/urdf/robo.urdf.xacro", import.meta.url));
 
 // Expand the source workspace model, without requiring an installed ROS package.
 export function descriptionPlugin(file = model) {

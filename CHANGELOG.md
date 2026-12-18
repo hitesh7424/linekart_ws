@@ -2,6 +2,12 @@
 
 All workspace change log entries are preserved here.
 
+### `src/common/` & `src/robots/` Reorganization (`robo_diff`) (2026-12-18)
+
+- Reorganized `src/` into `src/common/` (`robo_bringup`, `robo_gazebo`) and `src/robots/` (`robo_diff/`, `robo_mecc/`, `robo_arm/`, `robo_drone/`).
+- Renamed `diff_robo_*` packages to `robo_diff_*` (`robo_diff_description`, `robo_diff_control`, `robo_diff_perception`, `robo_diff_localization`, `robo_diff_mapping`, `robo_diff_navigation`, `robo_diff_docking`, `robo_diff_teleop`, `robo_diff_web_bridge`), and updated URDF `<robot name="robo_diff">`, `robot_type:=robo_diff`, launch files, `package.xml`, and `CMakeLists.txt`.
+- Updated `website/` (`description.mjs`, `model.js`, `simulation.js`, `index.html`, `README.md`), `.vercelignore`, `test_workspace_integration.py` (`WS_SRC`, `COMMON_SRC`, `ROBOTS_SRC`, `DIFF_SRC`), `docs/ARCHITECTURE.md`, and `commands.md`.
+
 ### `diff_robo` Package Restructuring & Modular Attachments (2026-12-18)
 
 - Moved all diff-drive robot packages into `src/diff_robo/` and renamed them from `robo_*` to `diff_robo_*` (`diff_robo_description`, `diff_robo_control`, `diff_robo_perception`, `diff_robo_localization`, `diff_robo_mapping`, `diff_robo_navigation`, `diff_robo_docking`, `diff_robo_teleop`, `diff_robo_web_bridge`), keeping `robo_bringup` and `robo_gazebo` as common workspace packages.

@@ -367,7 +367,7 @@ source /opt/ros/lyrical/setup.bash</pre
       <p>
         Copy this project's <code>src</code> folder into
         <code>~/robo_ws</code>. Check that colcon finds the
-        <code>diff_robo_description</code> and <code>robo_bringup</code> packages.
+        <code>robo_diff_description</code> and <code>robo_bringup</code> packages.
       </p>
       <pre>
 cd ~/robo_ws
@@ -396,7 +396,7 @@ source install/setup.bash</pre
       <pre>ros2 launch robo_bringup bringup.launch.py mode:=manual</pre>
       <h2>05 &nbsp; Connect the dashboard</h2>
       <p>With Gazebo running, start the local web control relay in another terminal.</p>
-      <pre>ros2 launch diff_robo_web_bridge web_control.launch.py</pre>
+      <pre>ros2 launch robo_diff_web_bridge web_control.launch.py</pre>
       <p>Open <a href="#dashboard">Dashboard</a> and connect to <code>ws://127.0.0.1:9090</code>.
         Enter the robot namespace if the simulation uses one. Enable drive, hold a direction and release to stop.
         The plate travels from 0 to 45 mm. The LiDAR view is robot-relative.</p>
@@ -440,7 +440,7 @@ source install/setup.bash</pre
         Robo is a compact ROS 2 Lyrical mobile robot with two driven wheels,
         front and rear ball casters and a lifting top plate.
       </p>
-      <h3>diff_robo_description</h3>
+      <h3>robo_diff_description</h3>
       <p>
         The viewer expands <code>urdf/robo.urdf.xacro</code> and loads its CAD meshes.
         Changes to the robot source are reflected by the development server.

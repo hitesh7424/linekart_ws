@@ -3,7 +3,7 @@ import { STLLoader } from 'three/addons/loaders/STLLoader.js'
 import { urdf } from 'virtual:robo'
 
 export const source = urdf
-const meshUrls = import.meta.glob('../src/diff_robo/diff_robo_description/meshes/*.stl', {
+const meshUrls = import.meta.glob('../src/robots/robo_diff/robo_diff_description/meshes/*.stl', {
   query: '?url', import: 'default', eager: true,
 })
 const meshes = new Map()
@@ -52,7 +52,7 @@ async function readVisual(node) {
   let geometry
   if (geom.tagName === 'mesh') {
     const name = geom.getAttribute('filename').split('/').pop()
-    const url = meshUrls['../src/diff_robo/diff_robo_description/meshes/' + name]
+    const url = meshUrls['../src/robots/robo_diff/robo_diff_description/meshes/' + name]
     if (!url) throw new Error('Missing robot mesh: ' + name)
     const scale = vector(geom, 'scale', '1 1 1').map(n => n * 1000)
     const key = `${url}:${scale.join(',')}`

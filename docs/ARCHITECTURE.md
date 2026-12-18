@@ -5,16 +5,23 @@
 ```text
 robo_ws/
 ├── src/
-│   ├── robo_description/   # URDF/Xacro, STL meshes, materials, RViz configs, display launch
-│   ├── robo_gazebo/        # Gazebo worlds (empty, room), room_model_v1, ros_gz_bridge, spawner
-│   ├── robo_control/       # Centralized SafetyController (cmd_vel mux, modes, E-stop, lift interlocks)
-│   ├── robo_perception/    # StereoSGBM depth estimation (stereo_depth.py)
-│   ├── robo_teleop/        # Desktop teach pendant GUI (teach_pendant.py)
-│   ├── robo_web_bridge/    # Localhost rosbridge_server + web_control.py relay
-│   ├── robo_localization/  # 2D EKF sensor fusion (robot_localization ekf_node)
-│   ├── robo_mapping/       # SLAM Toolbox online async mapping + saved maps
-│   ├── robo_navigation/    # Nav2 stack (map_server, AMCL, planner, controller, smoother, collision monitor, nav_safety_bridge)
-│   └── robo_bringup/       # Unified top-level launch & integration tests
+│   ├── common/
+│   │   ├── robo_bringup/           # Unified top-level launch & integration tests
+│   │   └── robo_gazebo/            # Gazebo worlds (empty, room), room_model_v1, ros_gz_bridge, spawner
+│   └── robots/
+│       ├── robo_diff/
+│       │   ├── robo_diff_description/   # URDF/Xacro, STL meshes, materials, RViz configs, display launch
+│       │   ├── robo_diff_control/       # Centralized SafetyController (cmd_vel mux, modes, E-stop, lift interlocks)
+│       │   ├── robo_diff_perception/    # StereoSGBM depth estimation, ArUco & IR line perception
+│       │   ├── robo_diff_teleop/        # Desktop teach pendant GUI (teach_pendant.py)
+│       │   ├── robo_diff_web_bridge/    # Localhost rosbridge_server + web_control.py relay
+│       │   ├── robo_diff_localization/  # 2D EKF sensor fusion (robot_localization ekf_node)
+│       │   ├── robo_diff_mapping/       # SLAM Toolbox online async mapping + saved maps
+│       │   ├── robo_diff_navigation/    # Nav2 stack + nav_safety_bridge
+│       │   └── robo_diff_docking/       # Autonomous ArUco-guided docking & undocking
+│       ├── robo_mecc/                   # Future mecanum-drive robot packages
+│       ├── robo_arm/                    # Future robotic arm packages
+│       └── robo_drone/                  # Future aerial/drone robot packages
 ├── website/                # Robot Explorer, MuJoCo browser sim, live ROS 2 dashboard + Nav2 map
 ├── docs/                   # Architecture & archived LineKart reference
 ├── README.md

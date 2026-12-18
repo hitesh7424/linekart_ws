@@ -1,6 +1,6 @@
 # Robo website
 
-The explorer loads the current `diff_robo_description` Xacro and STL meshes directly from the ROS workspace. Inspect individual components, view the exploded assembly, or use **Live Simulation** to drive the robot on an empty floor in MuJoCo. The browser physics uses primitive collision proxies and simulated stereo views.
+The explorer loads the current `robo_diff_description` Xacro and STL meshes directly from the ROS workspace. Inspect individual components, view the exploded assembly, or use **Live Simulation** to drive the robot on an empty floor in MuJoCo. The browser physics uses primitive collision proxies and simulated stereo views.
 
 ## Run locally
 
@@ -32,7 +32,7 @@ In another terminal:
 cd ~/robo_ws
 source /opt/ros/lyrical/setup.bash
 source install/setup.bash
-ros2 launch diff_robo_web_bridge web_control.launch.py
+ros2 launch robo_diff_web_bridge web_control.launch.py
 ```
 
 Open [Dashboard](http://127.0.0.1:5173/#dashboard) and connect to `ws://127.0.0.1:9090`. For a namespaced robot, launch both ROS commands with the same `robot_namespace:=robo1` argument and enter `robo1` in the dashboard.
