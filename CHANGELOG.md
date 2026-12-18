@@ -7,6 +7,7 @@ All workspace change log entries are preserved here.
 - Reorganized `src/` into `src/common/` (`robo_bringup`, `robo_gazebo`) and `src/robots/` (`robo_diff/`, `robo_mecc/`, `robo_arm/`, `robo_drone/`).
 - Renamed `diff_robo_*` packages to `robo_diff_*` (`robo_diff_description`, `robo_diff_control`, `robo_diff_perception`, `robo_diff_localization`, `robo_diff_mapping`, `robo_diff_navigation`, `robo_diff_docking`, `robo_diff_teleop`, `robo_diff_web_bridge`), and updated URDF `<robot name="robo_diff">`, `robot_type:=robo_diff`, launch files, `package.xml`, and `CMakeLists.txt`.
 - Updated `website/` (`description.mjs`, `model.js`, `simulation.js`, `index.html`, `README.md`), `.vercelignore`, `test_workspace_integration.py` (`WS_SRC`, `COMMON_SRC`, `ROBOTS_SRC`, `DIFF_SRC`), `docs/ARCHITECTURE.md`, and `commands.md`.
+- Restructured `docs/` with `README.md`, `INSTALLATION.md`, `USAGE.md`, `WEB_DASHBOARD.md`, `SAFETY.md`, `DOCKING.md`, `VALIDATION.md`, `TROUBLESHOOTING.md`, and `ROADMAP.md`, and linked them from the root showcase `README.md`.
 
 ### `diff_robo` Package Restructuring & Modular Attachments (2026-12-18)
 

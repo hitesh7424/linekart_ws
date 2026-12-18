@@ -23,7 +23,7 @@ robo_ws/
 │       ├── robo_arm/                    # Future robotic arm packages
 │       └── robo_drone/                  # Future aerial/drone robot packages
 ├── website/                # Robot Explorer, MuJoCo browser sim, live ROS 2 dashboard + Nav2 map
-├── docs/                   # Architecture & archived LineKart reference
+├── docs/                   # Project technical documentation
 ├── README.md
 ├── CHANGELOG.md
 └── commands.md

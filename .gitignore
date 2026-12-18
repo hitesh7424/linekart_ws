@@ -25,3 +25,9 @@ dist/
 # Local Vercel project settings and credentials
 .vercel/
 .env*.local
+
+# Local editor, AI assistant, and MCP configuration
+.vscode/
+.codex/
+.mcp.json
+AGENTS.md

@@ -108,6 +108,7 @@ flowchart LR
 | [Safety](docs/SAFETY.md) | Safety mechanisms |
 | [Docking](docs/DOCKING.md) | Autonomous docking |
 | [Validation](docs/VALIDATION.md) | Engineering results |
+| [Troubleshooting](docs/TROUBLESHOOTING.md) | Common issues & fixes |
 | [Roadmap](docs/ROADMAP.md) | Future development |
 
 ---
