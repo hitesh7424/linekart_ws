@@ -96,8 +96,13 @@ class StereoDepthNode(Node):
             vis_u8 = (norm * 255.0).astype(np.uint8)
             vis_bgr = cv2.applyColorMap(vis_u8, cv2.COLORMAP_TURBO)
             vis_rgb = cv2.cvtColor(vis_bgr, cv2.COLOR_BGR2RGB)
-            vis_msg = self.bridge.cv2_to_imgmsg(vis_rgb, encoding='rgb8')
+            vis_msg = Image()
             vis_msg.header = left_msg.header
+            vis_msg.height, vis_msg.width = vis_rgb.shape[:2]
+            vis_msg.encoding = 'rgb8'
+            vis_msg.is_bigendian = 0
+            vis_msg.step = vis_rgb.shape[1] * 3
+            vis_msg.data = vis_rgb.tobytes()
             self.vis_pub.publish(vis_msg)
 
 

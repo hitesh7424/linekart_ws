@@ -256,6 +256,46 @@ See [commands.md](commands.md) for the three terminal commands to run the Robo G
 - Wired `stereo_depth.py` into [gazebo.launch.py](src/robo_bot/launch/gazebo.launch.py) (`stereo_depth:=true` default).
 - Verified `colcon build --packages-select robo_bot` (`1 package finished [1.11s]`), `ros2 pkg executables robo_bot` (`robo_bot stereo_depth.py`), and headless `bringup.launch.py sim:=true headless:=true` (`/camera/depth/image_raw`: `32FC1`, `1280×800`, `475,412` valid pixels, `0.531–4.841 m`, median `1.664 m`). Live RViz depth visualization remains unverified.
 
+### Organized individual & combined launch files
+
+- Individual launches:
+  - [display.launch.py](src/robo_bot/launch/display.launch.py): handles `rviz`, `state_publisher_gui`, `start_rsp`, and `robot_namespace`.
+  - [gazebo.launch.py](src/robo_bot/launch/gazebo.launch.py): handles Gazebo (`headless`, `world`, `spawn_x/y/z`), `stereo_depth`, `teach_pendant`, and `robot_namespace`.
+  - [web_control.launch.py](src/robo_bot/launch/web_control.launch.py): handles `web_control.py` + `rosbridge_websocket` (`port`, `robot_namespace`).
+- Combined launch:
+  - [bringup.launch.py](src/robo_bot/launch/bringup.launch.py): composes `sim` (`headless`, `stereo_depth`, `world`, `spawn_x/y/z`), `rviz`, `state_publisher_gui`, `teach_pendant`, `web_control` (`port`), and `robot_namespace` (all mode flags default `false`, `world` defaults to `room.sdf`).
+- Verified `colcon build --packages-select robo_bot` (`1 package finished`) and `--show-args` on `display.launch.py`, `gazebo.launch.py`, `web_control.launch.py`, and `bringup.launch.py`. Removed the redundant `room.launch.py` (use `bringup.launch.py sim:=true` for `room.sdf`).
+
+### Fixed `top_plate` full-stroke wobble & switched IR sensor to downward line-following camera
+
+- Updated [top_plate.xacro](src/robo_bot/urdf/actuators/top_plate.xacro): replaced the 50k-triangle STL collision with a clean tray cylinder (`radius=0.10`, `length=0.025`), added `<dynamics damping="1.5" friction="0.0"/>`, and tuned `JointPositionController` (`p_gain=800.0`, `i_gain=400.0`, `d_gain=50.0`, `i_max=10.0`) so `top_plate_joint` reaches full extension without chatter or wobble.
+- Updated [ir_module.xacro](src/robo_bot/urdf/sensors/ir_module.xacro): switched `ir_sensor` from `gpu_lidar` to a downward-facing line-following `camera` (`64×32`, `90°` FOV, `30 Hz`) on `${ns_prefix}/ir_sensor/image_raw` and `${ns_prefix}/ir_sensor/camera_info`, and widened `ir_spot_light` (`inner_angle=1.2`, `outer_angle=1.8`, `range=0.6`, `cast_shadows=false`) to cover the full IR sensor field of view.
+- Updated [gazebo.launch.py](src/robo_bot/launch/gazebo.launch.py) `ros_gz_bridge` and [teach_pendant.py](src/robo_bot/scripts/teach_pendant.py) for `/ir_sensor/image_raw`.
+- Verified `colcon build --packages-select robo_bot` (`1 package finished [0.61s]`), `xacro` -> `gz sdf -p` (`URDF -> SDF conversion valid`), and headless `bringup.launch.py sim:=true headless:=true stereo_depth:=false`: `/top_plate/position` `0.045` reached `0.04476 m` (`0.00001 m` tail spread, zero wobble) and `/ir_sensor/image_raw` published `rgb8 64×32`. Live GUI line-following visual check remains unverified.
+
+### Replaced wheel/caster STL collisions with cylinders and spheres
+
+- Updated [drive_base.xacro](src/robo_bot/urdf/drive_base.xacro): replaced `left_wheel_link` and `right_wheel_link` STL collisions with `<cylinder radius="0.033" length="0.025"/>`, and replaced `front_caster_link` and `rear_caster_link` STL collisions with `<sphere radius="0.011"/>` at `xyz="0.1035 0 -0.019"` (flush at `z = -0.030 m` with the drive wheels to eliminate forward/backward rocking).
+- Verified `colcon build --packages-select robo_bot` (`1 package finished [0.58s]`), `xacro` -> `gz sdf -p` (`URDF -> SDF conversion valid`), and headless `bringup.launch.py sim:=true headless:=true stereo_depth:=false` forward/reverse driving (`0.0 -> 0.5184 -> -0.1188 m`). Live GUI visual check remains unverified.
+
+### Fixed `stereo_depth.py` `rgb8` publishing & RViz `Target Frame`
+
+- Fixed `KeyError: 16` in [stereo_depth.py](src/robo_bot/scripts/stereo_depth.py) when publishing `/camera/depth/image_vis` (`rgb8`) by populating `sensor_msgs/msg/Image` directly from `vis_rgb.tobytes()` instead of `cv_bridge.cv2_to_imgmsg(..., 'rgb8')`.
+- Updated [robo.rviz](src/robo_bot/rviz/robo.rviz): changed `Orbit` view `Target Frame` from `base_link` to `<Fixed Frame>` (`odom`) so LiDAR scan points stay fixed in the world while the robot rotates, and added an enabled `Stereo Depth` `Image` display subscribed to `/camera/depth/image_vis`.
+- Verified `colcon build --packages-select robo_bot` (`1 package finished`) and `py_compile`, and relaunched `bringup.launch.py sim:=true rviz:=true teach_pendant:=true`. Live RViz depth image and stationary-scan rotation remain to be visually confirmed in the GUI.
+
+### Added 9-DOF IMU (gyro, accelerometer, magnetometer) from SolidCraft
+
+- Grouped `imu` in SolidCraft (`robo.sc`) into `imu_link` with rigid `imu_joint` to `chassis_link`, saved `robo.sc`, and exported/copied `robo_urdf-imu_link.stl` into [src/robo_bot/meshes](src/robo_bot/meshes).
+- Created [imu.xacro](src/robo_bot/urdf/sensors/imu.xacro) with Gazebo `imu` (`100 Hz`, `${ns_prefix}/imu/data`) and `magnetometer` (`50 Hz`, `${ns_prefix}/imu/mag`) sensors, and wired `<xacro:imu>` into [sensors.xacro](src/robo_bot/urdf/sensors.xacro).
+- Added `gz-sim-imu-system`, `gz-sim-magnetometer-system`, and `<magnetic_field>6e-06 2.3e-05 -4.2e-05</magnetic_field>` to [room.sdf](src/robo_bot/worlds/room.sdf) and [empty.sdf](src/robo_bot/worlds/empty.sdf), and bridged `${ns_prefix}/imu/data` and `${ns_prefix}/imu/mag` in [gazebo.launch.py](src/robo_bot/launch/gazebo.launch.py).
+- Verified `colcon build --packages-select robo_bot` (`1 package finished [0.68s]`), `xacro` -> `gz sdf -p` (`URDF -> SDF conversion valid`), and headless `bringup.launch.py sim:=true headless:=true stereo_depth:=false`: `/imu/data` (`linear_acceleration.z = 9.808 m/s²`) and `/imu/mag` (`(6.0e-6, 2.3e-5, -4.2e-5) T`).
+
+### Reduced rotational wheel slip / odometry drift
+
+- Updated [drive_base.xacro](src/robo_bot/urdf/drive_base.xacro): narrowed drive wheel collision cylinders to `length="0.006"` (`radius="0.033"`), increased wheel contact grip (`mu1=10.0`, `mu2=10.0`, `kp=1000000.0`, `kd=100.0`), and gave casters `0.2 mm` clearance (`xyz="0.1035 0 -0.0188"`) so full robot weight rests on the drive wheels.
+- Verified in headless Gazebo (`bringup.launch.py sim:=true headless:=true stereo_depth:=false`) during a `2.5 s` `0.8 rad/s` rotation: `odom` vs `imu` yaw error dropped from `+15.51°` (`18.7%`) to `-2.61°` (`2.4%`: `odom_dyaw=105.52°`, `imu_dyaw=108.12°`).
+
 ### Configured YDLIDAR X2 & Waveshare 32695 AR0144 stereo camera in `robo_bot`
 
 - Updated [sensors.xacro](src/robo_bot/urdf/sensors.xacro):
@@ -329,6 +369,46 @@ See [commands.md](commands.md) for the three terminal commands to run the Robo G
 - Wired `stereo_depth.py` into [gazebo.launch.py](src/robo_bot/launch/gazebo.launch.py) (`stereo_depth:=true` default).
 - Verified `colcon build --packages-select robo_bot` (`1 package finished [1.11s]`), `ros2 pkg executables robo_bot` (`robo_bot stereo_depth.py`), and headless `bringup.launch.py sim:=true headless:=true` (`/camera/depth/image_raw`: `32FC1`, `1280×800`, `475,412` valid pixels, `0.531–4.841 m`, median `1.664 m`). Live RViz depth visualization remains unverified.
 
+### Organized individual & combined launch files
+
+- Individual launches:
+  - [display.launch.py](src/robo_bot/launch/display.launch.py): handles `rviz`, `state_publisher_gui`, `start_rsp`, and `robot_namespace`.
+  - [gazebo.launch.py](src/robo_bot/launch/gazebo.launch.py): handles Gazebo (`headless`, `world`, `spawn_x/y/z`), `stereo_depth`, `teach_pendant`, and `robot_namespace`.
+  - [web_control.launch.py](src/robo_bot/launch/web_control.launch.py): handles `web_control.py` + `rosbridge_websocket` (`port`, `robot_namespace`).
+- Combined launch:
+  - [bringup.launch.py](src/robo_bot/launch/bringup.launch.py): composes `sim` (`headless`, `stereo_depth`, `world`, `spawn_x/y/z`), `rviz`, `state_publisher_gui`, `teach_pendant`, `web_control` (`port`), and `robot_namespace` (all mode flags default `false`, `world` defaults to `room.sdf`).
+- Verified `colcon build --packages-select robo_bot` (`1 package finished`) and `--show-args` on `display.launch.py`, `gazebo.launch.py`, `web_control.launch.py`, and `bringup.launch.py`. Removed the redundant `room.launch.py` (use `bringup.launch.py sim:=true` for `room.sdf`).
+
+### Fixed `top_plate` full-stroke wobble & switched IR sensor to downward line-following camera
+
+- Updated [top_plate.xacro](src/robo_bot/urdf/actuators/top_plate.xacro): replaced the 50k-triangle STL collision with a clean tray cylinder (`radius=0.10`, `length=0.025`), added `<dynamics damping="1.5" friction="0.0"/>`, and tuned `JointPositionController` (`p_gain=800.0`, `i_gain=400.0`, `d_gain=50.0`, `i_max=10.0`) so `top_plate_joint` reaches full extension without chatter or wobble.
+- Updated [ir_module.xacro](src/robo_bot/urdf/sensors/ir_module.xacro): switched `ir_sensor` from `gpu_lidar` to a downward-facing line-following `camera` (`64×32`, `90°` FOV, `30 Hz`) on `${ns_prefix}/ir_sensor/image_raw` and `${ns_prefix}/ir_sensor/camera_info`, and widened `ir_spot_light` (`inner_angle=1.2`, `outer_angle=1.8`, `range=0.6`, `cast_shadows=false`) to cover the full IR sensor field of view.
+- Updated [gazebo.launch.py](src/robo_bot/launch/gazebo.launch.py) `ros_gz_bridge` and [teach_pendant.py](src/robo_bot/scripts/teach_pendant.py) for `/ir_sensor/image_raw`.
+- Verified `colcon build --packages-select robo_bot` (`1 package finished [0.61s]`), `xacro` -> `gz sdf -p` (`URDF -> SDF conversion valid`), and headless `bringup.launch.py sim:=true headless:=true stereo_depth:=false`: `/top_plate/position` `0.045` reached `0.04476 m` (`0.00001 m` tail spread, zero wobble) and `/ir_sensor/image_raw` published `rgb8 64×32`. Live GUI line-following visual check remains unverified.
+
+### Replaced wheel/caster STL collisions with cylinders and spheres
+
+- Updated [drive_base.xacro](src/robo_bot/urdf/drive_base.xacro): replaced `left_wheel_link` and `right_wheel_link` STL collisions with `<cylinder radius="0.033" length="0.025"/>`, and replaced `front_caster_link` and `rear_caster_link` STL collisions with `<sphere radius="0.011"/>` at `xyz="0.1035 0 -0.019"` (flush at `z = -0.030 m` with the drive wheels to eliminate forward/backward rocking).
+- Verified `colcon build --packages-select robo_bot` (`1 package finished [0.58s]`), `xacro` -> `gz sdf -p` (`URDF -> SDF conversion valid`), and headless `bringup.launch.py sim:=true headless:=true stereo_depth:=false` forward/reverse driving (`0.0 -> 0.5184 -> -0.1188 m`). Live GUI visual check remains unverified.
+
+### Fixed `stereo_depth.py` `rgb8` publishing & RViz `Target Frame`
+
+- Fixed `KeyError: 16` in [stereo_depth.py](src/robo_bot/scripts/stereo_depth.py) when publishing `/camera/depth/image_vis` (`rgb8`) by populating `sensor_msgs/msg/Image` directly from `vis_rgb.tobytes()` instead of `cv_bridge.cv2_to_imgmsg(..., 'rgb8')`.
+- Updated [robo.rviz](src/robo_bot/rviz/robo.rviz): changed `Orbit` view `Target Frame` from `base_link` to `<Fixed Frame>` (`odom`) so LiDAR scan points stay fixed in the world while the robot rotates, and added an enabled `Stereo Depth` `Image` display subscribed to `/camera/depth/image_vis`.
+- Verified `colcon build --packages-select robo_bot` (`1 package finished`) and `py_compile`, and relaunched `bringup.launch.py sim:=true rviz:=true teach_pendant:=true`. Live RViz depth image and stationary-scan rotation remain to be visually confirmed in the GUI.
+
+### Added 9-DOF IMU (gyro, accelerometer, magnetometer) from SolidCraft
+
+- Grouped `imu` in SolidCraft (`robo.sc`) into `imu_link` with rigid `imu_joint` to `chassis_link`, saved `robo.sc`, and exported/copied `robo_urdf-imu_link.stl` into [src/robo_bot/meshes](src/robo_bot/meshes).
+- Created [imu.xacro](src/robo_bot/urdf/sensors/imu.xacro) with Gazebo `imu` (`100 Hz`, `${ns_prefix}/imu/data`) and `magnetometer` (`50 Hz`, `${ns_prefix}/imu/mag`) sensors, and wired `<xacro:imu>` into [sensors.xacro](src/robo_bot/urdf/sensors.xacro).
+- Added `gz-sim-imu-system`, `gz-sim-magnetometer-system`, and `<magnetic_field>6e-06 2.3e-05 -4.2e-05</magnetic_field>` to [room.sdf](src/robo_bot/worlds/room.sdf) and [empty.sdf](src/robo_bot/worlds/empty.sdf), and bridged `${ns_prefix}/imu/data` and `${ns_prefix}/imu/mag` in [gazebo.launch.py](src/robo_bot/launch/gazebo.launch.py).
+- Verified `colcon build --packages-select robo_bot` (`1 package finished [0.68s]`), `xacro` -> `gz sdf -p` (`URDF -> SDF conversion valid`), and headless `bringup.launch.py sim:=true headless:=true stereo_depth:=false`: `/imu/data` (`linear_acceleration.z = 9.808 m/s²`) and `/imu/mag` (`(6.0e-6, 2.3e-5, -4.2e-5) T`).
+
+### Reduced rotational wheel slip / odometry drift
+
+- Updated [drive_base.xacro](src/robo_bot/urdf/drive_base.xacro): narrowed drive wheel collision cylinders to `length="0.006"` (`radius="0.033"`), increased wheel contact grip (`mu1=10.0`, `mu2=10.0`, `kp=1000000.0`, `kd=100.0`), and gave casters `0.2 mm` clearance (`xyz="0.1035 0 -0.0188"`) so full robot weight rests on the drive wheels.
+- Verified in headless Gazebo (`bringup.launch.py sim:=true headless:=true stereo_depth:=false`) during a `2.5 s` `0.8 rad/s` rotation: `odom` vs `imu` yaw error dropped from `+15.51°` (`18.7%`) to `-2.61°` (`2.4%`: `odom_dyaw=105.52°`, `imu_dyaw=108.12°`).
+
 ### Website migration to Robo
 
 - Replaced the previous robot website model and factory dashboard with the current `robo_bot` platform. The [description plugin](website/description.mjs) expands the source Xacro, and the [model viewer](website/model.js) loads the original STL meshes, material colors, link transforms and component metadata. Xacro includes use relative paths for ROS-independent static builds.
@@ -341,7 +421,7 @@ See [commands.md](commands.md) for the three terminal commands to run the Robo G
 
 - Restored the two optional Rolldown WASM dependencies (`@emnapi/core` and `@emnapi/runtime`, both `2.0.0-beta.2`) in [website/package-lock.json](website/package-lock.json), resolving Vercel's `npm ci` lockfile validation error.
 - Updated [.vercelignore](.vercelignore) to include the Robo Xacro, STL meshes and empty simulation world. [build-vercel.sh](website/build-vercel.sh) clears inherited Python paths so its Xacro installation is isolated.
-- Verified a clean `npm ci --include=dev --no-audit --no-fund` and `npm run build:vercel` in a temporary source tree filtered by the deployment ignore rules. All required model files were present and Vite produced the static `dist/` output. The remote Vercel deployment has yet to be verified.
+- Verified a clean `npm ci --include=dev --no-audit --no-fund` and `npm run build:vercel` in a temporary source tree filtered by the deployment ignore rules. All required model files were present and Vite produced the static `dist/` output. GitHub reported the Vercel deployment for commit `0daeb14` as successful (Deployment has completed).
 
 ## Current scope
 

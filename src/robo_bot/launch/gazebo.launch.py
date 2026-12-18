@@ -55,11 +55,14 @@ def generate_launch_description():
             f'{ns_prefix}/joint_states@sensor_msgs/msg/JointState[gz.msgs.Model',
             f'{ns_prefix}/top_plate/position@std_msgs/msg/Float64]gz.msgs.Double',
             f'{ns_prefix}/scan@sensor_msgs/msg/LaserScan[gz.msgs.LaserScan',
-            f'{ns_prefix}/ir_sensor/scan@sensor_msgs/msg/LaserScan[gz.msgs.LaserScan',
+            f'{ns_prefix}/ir_sensor/image_raw@sensor_msgs/msg/Image[gz.msgs.Image',
+            f'{ns_prefix}/ir_sensor/camera_info@sensor_msgs/msg/CameraInfo[gz.msgs.CameraInfo',
             f'{ns_prefix}/camera/left/image_raw@sensor_msgs/msg/Image[gz.msgs.Image',
             f'{ns_prefix}/camera/left/camera_info@sensor_msgs/msg/CameraInfo[gz.msgs.CameraInfo',
             f'{ns_prefix}/camera/right/image_raw@sensor_msgs/msg/Image[gz.msgs.Image',
             f'{ns_prefix}/camera/right/camera_info@sensor_msgs/msg/CameraInfo[gz.msgs.CameraInfo',
+            f'{ns_prefix}/imu/data@sensor_msgs/msg/Imu[gz.msgs.IMU',
+            f'{ns_prefix}/imu/mag@sensor_msgs/msg/MagneticField[gz.msgs.Magnetometer',
         ]
         if start_gz:
             bridge_args.insert(0, '/clock@rosgraph_msgs/msg/Clock[gz.msgs.Clock')
@@ -103,6 +106,14 @@ def generate_launch_description():
                 condition=IfCondition(LaunchConfiguration('stereo_depth')),
                 output='screen',
             ),
+            Node(
+                package='robo_bot',
+                executable='teach_pendant.py',
+                namespace=ns,
+                parameters=[{'robot_namespace': ns}],
+                condition=IfCondition(LaunchConfiguration('teach_pendant')),
+                output='screen',
+            ),
         ])
         return actions
 
@@ -111,6 +122,7 @@ def generate_launch_description():
         DeclareLaunchArgument('headless', default_value='false'),
         DeclareLaunchArgument('start_gazebo', default_value='true'),
         DeclareLaunchArgument('stereo_depth', default_value='true'),
+        DeclareLaunchArgument('teach_pendant', default_value='false'),
         DeclareLaunchArgument('robot_namespace', default_value=''),
         DeclareLaunchArgument('spawn_x', default_value='0.0'),
         DeclareLaunchArgument('spawn_y', default_value='0.0'),

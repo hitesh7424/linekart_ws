@@ -10,7 +10,7 @@ import rclpy
 from geometry_msgs.msg import Twist
 from nav_msgs.msg import Odometry
 from rclpy.node import Node
-from sensor_msgs.msg import JointState, LaserScan
+from sensor_msgs.msg import Image, JointState, LaserScan
 from std_msgs.msg import Float64
 
 
@@ -37,7 +37,7 @@ class TeachPendantNode(Node):
         self.pose = (0.0, 0.0, 0.0)
         self.vel = (0.0, 0.0)
         self.lidar_min = None
-        self.ir_dist = None
+        self.ir_luma = None
         self.top_plate_pos = 0.0
 
         self.cmd_pub = None
@@ -68,7 +68,7 @@ class TeachPendantNode(Node):
 
             self.subs.append(self.create_subscription(Odometry, f'{prefix}/odom', self._on_odom, 10))
             self.subs.append(self.create_subscription(LaserScan, f'{prefix}/scan', self._on_scan, 10))
-            self.subs.append(self.create_subscription(LaserScan, f'{prefix}/ir_sensor/scan', self._on_ir, 10))
+            self.subs.append(self.create_subscription(Image, f'{prefix}/ir_sensor/image_raw', self._on_ir, 10))
             self.subs.append(self.create_subscription(JointState, f'{prefix}/joint_states', self._on_joints, 10))
 
     def _on_odom(self, msg):
@@ -84,9 +84,10 @@ class TeachPendantNode(Node):
             self.lidar_min = min(valid) if valid else None
 
     def _on_ir(self, msg):
-        valid = [r for r in msg.ranges if math.isfinite(r) and msg.range_min <= r <= msg.range_max]
-        with self.lock:
-            self.ir_dist = min(valid) if valid else None
+        if msg.data:
+            avg = sum(msg.data) / len(msg.data)
+            with self.lock:
+                self.ir_luma = avg
 
     def _on_joints(self, msg):
         if 'top_plate_joint' in msg.name:
@@ -117,7 +118,7 @@ class TeachPendantNode(Node):
                 'pose': self.pose,
                 'vel': self.vel,
                 'lidar_min': self.lidar_min,
-                'ir_dist': self.ir_dist,
+                'ir_luma': self.ir_luma,
                 'top_plate_pos': self.top_plate_pos,
             }
 
@@ -315,14 +316,14 @@ class TeachPendantGUI:
         x, y, yaw = st['pose']
         vx, wz = st['vel']
         lidar_str = f"{st['lidar_min']:.2f} m" if st['lidar_min'] is not None else 'n/a'
-        ir_str = f"{st['ir_dist']:.3f} m" if st['ir_dist'] is not None else 'n/a'
+        ir_str = f"{st['ir_luma']:.0f}/255" if st['ir_luma'] is not None else 'n/a'
         ns_disp = f"/{st['ns']}" if st['ns'] else '/ (default)'
         self.tel_label.config(
             text=(
                 f"Namespace : {ns_disp}\n"
                 f"Odom Pose : x={x:+.2f} m  y={y:+.2f} m  yaw={math.degrees(yaw):+.1f}°\n"
                 f"Velocity  : vx={vx:+.2f} m/s  wz={wz:+.2f} rad/s\n"
-                f"LiDAR Min : {lidar_str}   |   IR Floor : {ir_str}\n"
+                f"LiDAR Min : {lidar_str}   |   IR Luma : {ir_str}\n"
                 f"Top Plate : {st['top_plate_pos']:.3f} m"
             )
         )
