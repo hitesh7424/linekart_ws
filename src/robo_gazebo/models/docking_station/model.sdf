@@ -25,12 +25,12 @@
         </geometry>
       </collision>
 
-      <!-- 150 mm x 150 mm DICT_4X4_50 ID 0 ArUco marker with 15 mm white quiet-zone border (180 mm total) -->
+      <!-- 75 mm x 75 mm DICT_4X4_50 ID 0 ArUco marker with 7.5 mm white quiet-zone border (90 mm total) -->
       <visual name="aruco_marker_visual">
-        <pose>-3.898 -1.0553 0.21 0 0 0</pose>
+        <pose>-3.898 -1.0553 0.075 0 0 0</pose>
         <geometry>
           <box>
-            <size>0.002 0.18 0.18</size>
+            <size>0.002 0.09 0.09</size>
           </box>
         </geometry>
         <material>

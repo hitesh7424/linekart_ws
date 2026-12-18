@@ -36,6 +36,7 @@ See [commands.md](commands.md) for build, test, manual simulation, SLAM mapping,
 - Website `npm run build && npm test`: all 4 Playwright suites passed (including interactive map goal, `NavigateToPose`, cancel, E-stop, `/ir_sensor/image_raw`, MuJoCo, and portable build).
 - `mode:=slam_nav` map load & update: verified `slam_map_sync.py` periodically saves `src/robo_mapping/maps/room.{posegraph,data,yaml,pgm}` (and symlinks into `install/robo_mapping/share/robo_mapping/maps/`), and verified subsequent `ros2 launch robo_bringup bringup.launch.py mode:=slam_nav` loads `room.posegraph`/`room.data` into `async_slam_toolbox_node` to continue mapping.
 - `colcon test --packages-select robo_bringup` after adding `slam_map_sync.py` (`1 test, 0 errors, 0 failures, 0 skipped`).
+- Added center Raspberry Pi Camera Module 3 Wide sensor (`camera_center_link` / `/camera/center/image_raw`, `1280x720`, `102°` H-FOV, `0.05 m` near clip) inside `robo_description/urdf/sensors/stereo_camera.xacro`, bridged in `robo_gazebo/launch/gazebo.launch.py`, and lowered/resized `docking_station` `aruco_marker_visual` to `z = 0.075 m`, `0.09 m × 0.09 m` (`75 mm` marker + `7.5 mm` border) in `robo_gazebo/models/docking_station/model.sdf`. Verified `colcon test --packages-select robo_bringup` (`1 test, 0 errors, 0 failures, 0 skipped`) and `/camera/center/camera_info` (`1280x720`, `fx=518.26`).
 
 ## Unverified / open items
 

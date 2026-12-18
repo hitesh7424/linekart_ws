@@ -62,6 +62,8 @@ def generate_launch_description():
             f'{ns_prefix}/camera/left/camera_info@sensor_msgs/msg/CameraInfo[gz.msgs.CameraInfo',
             f'{ns_prefix}/camera/right/image_raw@sensor_msgs/msg/Image[gz.msgs.Image',
             f'{ns_prefix}/camera/right/camera_info@sensor_msgs/msg/CameraInfo[gz.msgs.CameraInfo',
+            f'{ns_prefix}/camera/center/image_raw@sensor_msgs/msg/Image[gz.msgs.Image',
+            f'{ns_prefix}/camera/center/camera_info@sensor_msgs/msg/CameraInfo[gz.msgs.CameraInfo',
             f'{ns_prefix}/camera/depth/image_raw@sensor_msgs/msg/Image[gz.msgs.Image',
             f'{ns_prefix}/camera/depth/camera_info@sensor_msgs/msg/CameraInfo[gz.msgs.CameraInfo',
             f'{ns_prefix}/imu/data@sensor_msgs/msg/Imu[gz.msgs.IMU',
