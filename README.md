@@ -337,6 +337,12 @@ See [commands.md](commands.md) for the three terminal commands to run the Robo G
 - Run `ros2 launch robo_bot bringup.launch.py sim:=true`, then `ros2 launch robo_bot web_control.launch.py` in a sourced terminal. From `website/`, run `npm run dev` or `npm run build` to generate the static site and `dist/Robo.html`. See [commands.md](commands.md) and [website/README.md](website/README.md).
 - Verified `colcon build --packages-select robo_bot`, Xacro expansion, web control launch arguments, `npm run build`, `npm test` and `npm test -- --dev`. Both browser test runs passed component inspection, manual simulation and stereo views, dashboard controls with mocked ROS messages, mobile layout and the portable file. A temporary Xacro fixture confirmed that changing an included file refreshes the displayed mass. An isolated ROS domain with synthetic telemetry verified real rosbridge command forwarding, drive limits, stale-command stopping and the 45 mm lift limit. Live dashboard control against Gazebo is unverified.
 
+### Vercel deployment build fix
+
+- Restored the two optional Rolldown WASM dependencies (`@emnapi/core` and `@emnapi/runtime`, both `2.0.0-beta.2`) in [website/package-lock.json](website/package-lock.json), resolving Vercel's `npm ci` lockfile validation error.
+- Updated [.vercelignore](.vercelignore) to include the Robo Xacro, STL meshes and empty simulation world. [build-vercel.sh](website/build-vercel.sh) clears inherited Python paths so its Xacro installation is isolated.
+- Verified a clean `npm ci --include=dev --no-audit --no-fund` and `npm run build:vercel` in a temporary source tree filtered by the deployment ignore rules. All required model files were present and Vite produced the static `dist/` output. The remote Vercel deployment has yet to be verified.
+
 ## Current scope
 
 Robo can be operated via the desktop teach pendant or the browser dashboard when Gazebo and the web control relay are running. The standalone explorer and simplified MuJoCo simulation can run without ROS. The furnished room simulation is available through Gazebo.
