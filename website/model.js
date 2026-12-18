@@ -1,39 +1,31 @@
 import * as T from 'three'
-import { urdf, source } from 'virtual:linecart'
+import { STLLoader } from 'three/addons/loaders/STLLoader.js'
+import { urdf } from 'virtual:robo'
 
-export { source }
+export const source = urdf
+const meshUrls = import.meta.glob('../src/robo_bot/meshes/*.stl', {
+  query: '?url', import: 'default', eager: true,
+})
+const meshes = new Map()
+const loader = new STLLoader()
+
 const descriptions = {
-  base_link: [
-    'Chassis',
-    'The main structural frame supports the drive wheels and front caster assembly.',
-    [0, 0, 68],
-  ],
-  right_wheel: [
-    'Right wheel',
-    'Drives the right side of the robot. Turning it faster than the left wheel steers LineCart left.',
-    [40, -115, 10],
-  ],
-  left_wheel: [
-    'Left wheel',
-    'Drives the left side of the robot. Turning it faster than the right wheel steers LineCart right.',
-    [110, 132, 73],
-  ],
-  caster_shaft: [
-    'Caster shaft',
-    'A fixed support that connects the front of the chassis to the caster ball.',
-    [30, 0, -8],
-  ],
-  caster_ball: [
-    'Caster ball',
-    'Supports the front of the robot as it turns. The Xacro represents the ball with a fixed joint.',
-    [30, 0, -69],
-  ],
+  chassis_link: ['Chassis', 'The structural body houses the robot electronics and drive system.', [0, 0, 0]],
+  left_wheel_link: ['Left wheel', 'Independently driven wheel for differential steering.', [0, 100, 0]],
+  right_wheel_link: ['Right wheel', 'Independently driven wheel for differential steering.', [0, -100, 0]],
+  front_caster_link: ['Front caster', 'Passive ball caster supporting the front of the chassis.', [85, 0, -65]],
+  rear_caster_link: ['Rear caster', 'Passive ball caster supporting the rear of the chassis.', [-85, 0, -65]],
+  top_plate_link: ['Top plate', 'Prismatic lift platform with 45 mm of vertical travel.', [0, 0, 125]],
+  lidar_link: ['YDLIDAR X2', '360° laser scanner with 360 samples, 0.1–8 m range and 7 Hz update rate.', [-105, 0, 85]],
+  camera_link: ['Stereo camera', 'Waveshare AR0144 stereo pair, 1280 × 800 per eye with a 52 mm baseline.', [105, 0, 90]],
+  ir_mount_link: ['IR mount', 'Front mounting bracket for the downward-facing infrared module.', [120, 0, 0]],
+  ir_sensor_link: ['IR sensor', 'Downward-facing distance sensor for floor measurements.', [130, 65, -45]],
+  ir_light_link: ['IR light', 'Downward-facing illumination module.', [130, -65, -45]],
 }
-
 // URDF uses metres and fixed-axis roll, pitch, yaw. The viewer uses mm and Z up.
 const xml = new DOMParser().parseFromString(urdf, 'application/xml')
 const robot = xml.querySelector('robot')
-if (!robot || xml.querySelector('parsererror')) throw new Error('Invalid LineCart URDF')
+if (!robot || xml.querySelector('parsererror')) throw new Error('Invalid Robo URDF')
 const vector = (node, attr, fallback = '0 0 0') =>
   (node?.getAttribute(attr) || fallback).trim().split(/\s+/).map(Number)
 const xyz = (node) => new T.Vector3(...vector(node, 'xyz')).multiplyScalar(1000)
@@ -44,19 +36,31 @@ for (const material of robot.querySelectorAll('material[name]')) {
   if (color) colors.set(material.getAttribute('name'), vector(color, 'rgba'))
 }
 
-function readVisual(node) {
+async function readVisual(node) {
   const geom = node.querySelector('geometry').firstElementChild
   const material = node.querySelector('material')
   const materialName = material?.getAttribute('name')
   const color = material?.querySelector('color')
   const rgba = color ? vector(color, 'rgba') : colors.get(materialName)
   const origin = node.querySelector('origin')
-  const size = vector(geom, 'size').map((n) => n * 1000)
+  let size = vector(geom, 'size').map((n) => n * 1000)
+  let geometry
+  if (geom.tagName === 'mesh') {
+    const name = geom.getAttribute('filename').split('/').pop()
+    const url = meshUrls['../src/robo_bot/meshes/' + name]
+    if (!url) throw new Error('Missing robot mesh: ' + name)
+    if (!meshes.has(url)) meshes.set(url, loader.loadAsync(url))
+    geometry = (await meshes.get(url)).clone()
+    geometry.scale(...vector(geom, 'scale', '1 1 1').map(n => n * 1000))
+    geometry.computeBoundingBox()
+    size = geometry.boundingBox.getSize(new T.Vector3()).toArray()
+  }
   const r = Number(geom.getAttribute('radius')) * 1000
   const h = Number(geom.getAttribute('length')) * 1000
-  const dimensions = (r ? 'Ø' + r * 2 + (h ? ' × ' + h : '') : size.join(' × ')) + ' mm'
+  const dimensions = (r ? 'Ø' + r * 2 + (h ? ' × ' + h : '') : size.map(n => Number(n.toFixed(2))).join(' × ')) + ' mm'
   return {
     kind: geom.tagName,
+    geometry,
     size,
     r,
     h,
@@ -80,7 +84,7 @@ for (const link of robot.querySelectorAll(':scope > link')) {
   const joint = joints.get(id)
   const origin = joint?.querySelector('origin')
   const parent = joint?.querySelector('parent').getAttribute('link')
-  const visuals = [...link.querySelectorAll(':scope > visual')].map(readVisual)
+  const visuals = await Promise.all([...link.querySelectorAll(':scope > visual')].map(readVisual))
   const [name, description, offset] = Object.hasOwn(descriptions, id)
     ? descriptions[id]
     : [
@@ -124,8 +128,8 @@ function locate(part) {
 }
 frames.forEach(locate)
 
-export function cameraSettings() {
-  const sensor = robot.querySelector('gazebo[reference="camera_link"] > sensor')
+export function cameraSettings(eye) {
+  const sensor = robot.querySelector(`gazebo[reference="camera_${eye}_link"] > sensor`)
   const frame = frames.get(sensor.parentElement.getAttribute('reference'))
   const read = (selector) => Number(sensor.querySelector(selector).textContent)
   return {
@@ -139,8 +143,14 @@ export function cameraSettings() {
   }
 }
 
+const drive = robot.querySelector('plugin[name="gz::sim::systems::DiffDrive"]')
+export const driveGeometry = {
+  radius: Number(drive.querySelector('wheel_radius').textContent),
+  separation: Number(drive.querySelector('wheel_separation').textContent),
+}
+
 export const parts = [...frames.values()].filter((part) => part.visuals.length)
-if (!parts.length) throw new Error('No visual links in LineCart URDF')
+if (!parts.length) throw new Error('No visual links in Robo URDF')
 for (const [i, part] of parts.entries()) {
   if (!part.offset) {
     const dir = part.position.clone().sub(part.visibleParent?.position ?? new T.Vector3())
@@ -153,9 +163,10 @@ export function buildPart(part) {
   const link = new T.Group()
   link.quaternion.copy(part.rotation)
   link.position.copy(part.position)
-  for (const { kind, size, r, h, rgba, position, rotation } of part.visuals) {
+  for (const { kind, size, r, h, rgba, position, rotation, geometry: meshGeometry } of part.visuals) {
     let geometry
-    if (kind === 'box') geometry = new T.BoxGeometry(...size)
+    if (kind === 'mesh') geometry = meshGeometry
+    else if (kind === 'box') geometry = new T.BoxGeometry(...size)
     else if (kind === 'cylinder') geometry = new T.CylinderGeometry(r, r, h, 80).rotateX(Math.PI / 2)
     else if (kind === 'sphere') geometry = new T.SphereGeometry(r, 64, 40)
     else throw new Error(`Unsupported geometry in ${part.id}: ${kind}`)

@@ -1,0 +1,9 @@
+<?xml version="1.0"?>
+<robot xmlns:xacro="http://www.ros.org/wiki/xacro">
+  <!-- Active actuator module (swap here for a robotic arm or other payload actuator) -->
+  <xacro:include filename="actuators/top_plate.xacro"/>
+
+  <xacro:macro name="actuator" params="parent:=chassis_link ns_prefix:='' tf_prefix:=''">
+    <xacro:top_plate parent="${parent}" ns_prefix="${ns_prefix}"/>
+  </xacro:macro>
+</robot>

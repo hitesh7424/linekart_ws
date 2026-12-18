@@ -24,4 +24,4 @@ const html = (await readFile('index.html', 'utf8'))
     /<script type="module">[^]*?<\/script>/,
     () => '<script type="module">' + script.code.replaceAll('</script', '<\\/script') + '</script>',
   )
-await writeFile('dist/LineCart.html', html)
+await writeFile('dist/Robo.html', html)

@@ -1,203 +1,211 @@
 import * as T from 'three'
-import cvReady from '@techstark/opencv-js'
-import { parameters } from 'virtual:linecart'
-import { createCamera } from './camera.js'
 import loadMujoco from '@mujoco/mujoco'
-import { loadWorld, worlds } from './worlds.js'
-import { parts } from './model.js'
+import { parts, driveGeometry, cameraSettings } from './model.js'
+import emptyWorld from '../src/robo_bot/worlds/empty.sdf?raw'
 
-const $ = (selector) => document.querySelector(selector)
-const byId = (id) => parts.find((part) => part.id === id)
-const wheels = [byId('left_wheel'), byId('right_wheel')]
-const base = byId('base_link'),
-  ball = byId('caster_ball'),
-  shaft = byId('caster_shaft')
-const metres = (pos) =>
-  pos
-    .toArray()
-    .map((x) => x * 0.001)
-    .join(' ')
-const radius = wheels[0].visuals[0].r * 0.001
-const axle = wheels[0].position.x * 0.001
-const offset = wheels[0].position.y * 0.001
-const z0 = radius - wheels[0].position.z * 0.001
+const $ = selector => document.querySelector(selector)
+const wheels = ['left_wheel_link', 'right_wheel_link'].map(id => parts.find(p => p.id === id))
+const plate = parts.find(p => p.id === 'top_plate_link')
+const { radius, separation } = driveGeometry
+const metres = pos => pos.toArray().map(n => n / 1000).join(' ')
+const world = new DOMParser().parseFromString(emptyWorld, 'application/xml')
+const timestep = Number(world.querySelector('max_step_size').textContent)
 
-// All part positions are relative to the URDF root, including base_link.
-// MuJoCo combines the uniform solid inertias of the fixed geoms on the root body.
-function modelXML({ timestep, collisions }) {
-  return `<mujoco model="LineCart">
-    <option timestep="${timestep}" integrator="implicitfast" cone="elliptic"/>
-    <default><geom solref="0.006 1" condim="3"/></default>
-    <worldbody>
-      ${collisions.join('\n')}
-      <body name="linecart" pos="${-axle} 0 ${z0 + 0.008}">
-        <freejoint/>
-        <geom type="box" pos="${metres(base.position)}" size="${base.visuals[0].size.map((x) => x / 2000).join(' ')}" mass="${base.mass}"/>
-        <geom type="cylinder" pos="${metres(shaft.position)}" size="${shaft.visuals[0].r / 1000} ${shaft.visuals[0].h / 2000}" mass="${shaft.mass}"/>
-        <geom type="sphere" pos="${metres(ball.position)}" size="${ball.visuals[0].r / 1000}" mass="${ball.mass}" priority="1" friction=".018 .001 .001"/>
-        ${wheels
-          .map(
-            (p) => `<body name="${p.id}" pos="${metres(p.position)}">
-          <joint name="${p.id}" type="hinge" axis="${p.axis.toArray().join(' ')}" armature=".00015"/>
-          <geom type="cylinder" zaxis="0 1 0" size="${p.visuals[0].r / 1000} ${p.visuals[0].h / 2000}" mass="${p.mass}" friction="1 .001 .001"/>
-        </body>`,
-          )
-          .join('')}
+// Primitive collision proxies use the real axle, wheel and caster locations.
+// The visible assembly uses the full CAD meshes from the URDF.
+const fixedMass = parts.filter(p => !wheels.includes(p) && p !== plate).reduce((sum, p) => sum + p.mass, 0)
+const modelXML = `<mujoco model="robo">
+  <option timestep="${timestep}" integrator="implicitfast"/>
+  <default><geom condim="3" solref="0.006 1"/></default>
+  <worldbody>
+    <geom type="plane" size="50 50 0.1" friction="1 0.001 0.001"/>
+    <body name="robo" pos="0 0 0.002">
+      <freejoint/>
+      <geom type="box" size=".125 .085 .045" pos="0 0 .075" mass="${fixedMass}" />
+      <geom type="sphere" size=".011" pos=".1035 0 .012" mass=".007" friction=".01 .001 .001"/>
+      <geom type="sphere" size=".011" pos="-.1035 0 .012" mass=".007" friction=".01 .001 .001"/>
+      ${wheels.map(p => `<body pos="${metres(p.position)}">
+        <joint name="${p.id}" type="hinge" axis="0 1 0" armature=".00015"/>
+        <geom type="cylinder" zaxis="0 1 0" size="${radius} .0125" mass="${p.mass}" friction="1 .001 .001"/>
+      </body>`).join('')}
+      <body pos="0 0 .105">
+        <joint name="lift" type="slide" axis="0 0 1" range="0 .045" damping="1"/>
+        <geom type="cylinder" size=".1 .0075" mass="${plate.mass}" contype="0" conaffinity="0"/>
       </body>
-    </worldbody>
-    <actuator>${wheels.map((p) => `<velocity joint="${p.id}" kv=".18" forcerange="-.35 .35"/>`).join('')}</actuator>
-  </mujoco>`
-}
+    </body>
+  </worldbody>
+  <actuator>
+    ${wheels.map(p => `<velocity joint="${p.id}" kv=".18" forcerange="-1 1"/>`).join('')}
+    <position joint="lift" kp="100" ctrlrange="0 .045"/>
+  </actuator>
+</mujoco>`
 
-function showCourse(path) {
-  const map = $('#course')
-  const follows = path.length >= 3
-  $('#drive-mode').textContent = 'Camera PID'
-  map.toggleAttribute('hidden', !follows)
-  if (!follows) return
-  const bounds = new T.Box2().setFromPoints(path).expandByScalar(0.3)
-  const size = bounds.getSize(new T.Vector2())
-  map.setAttribute('viewBox', [bounds.min.x, -bounds.max.y, size.x, size.y].join(' '))
-  map.querySelector('polygon').setAttribute('points', path.map((p) => [p.x, -p.y].join(',')).join(' '))
-  map.querySelector('circle').setAttribute('r', 0.2)
+const directions = {
+  KeyW: 'forward', ArrowUp: 'forward', KeyS: 'back', ArrowDown: 'back',
+  KeyA: 'left', ArrowLeft: 'left', KeyD: 'right', ArrowRight: 'right',
 }
 
 export async function createSimulation(refresh) {
-  const [mj, cv] = await Promise.all([loadMujoco(), cvReady])
-  const camera = createCamera(cv, refresh)
-  const track = new T.Group()
-  const picker = $('#world'),
-    marker = $('#course circle')
-  let model, data, timestep, nextFrame
-  const play = $('#play'),
-    reset = $('#restart'),
-    slider = $('#throttle')
-  let running = false,
-    distance = 0,
-    elapsed = 0
-  slider.min = parameters.min_linear_vel
-  slider.max = Math.max(Number(slider.max), parameters.max_linear_vel)
-  slider.value = parameters.max_linear_vel
-  slider.disabled = false
-  slider.oninput = () => {
-    $('#target').textContent = Number(slider.value).toFixed(2) + ' m/s'
-  }
-  slider.oninput()
+  const mj = await loadMujoco()
+  const model = mj.MjModel.from_xml_string(modelXML)
+  const data = new mj.MjData(model)
+  const worldOffset = new T.Vector3()
+  const play = $('#play'), reset = $('#restart'), speed = $('#throttle'), lift = $('#sim-lift')
+  const buttons = [...document.querySelectorAll('[data-sim-drive]')]
+  let running = false, held, elapsed = 0, distance = 0
+  let eye = 'orbit', sensorRenderer, sensorCamera, sensorScene, mount, frame
+  const canvas = $('#camera')
 
-  function drive() {
-    const { linear, angular } = camera.capture(data.qpos, data.time, Number(slider.value))
-    data.ctrl[0] = (linear - angular * offset) / radius
-    data.ctrl[1] = (linear + angular * offset) / radius
+  function command() {
+    const direction = held?.direction
+    const linear = direction === 'forward' ? +speed.value : direction === 'back' ? -speed.value : 0
+    const angular = direction === 'left' ? 1 : direction === 'right' ? -1 : 0
+    data.ctrl[0] = (linear - angular * separation / 2) / radius
+    data.ctrl[1] = (linear + angular * separation / 2) / radius
+    data.ctrl[2] = +lift.value / 1000
   }
 
-  function restart() {
-    mj.mj_resetData(model, data)
-    distance = elapsed = 0
-    nextFrame = camera.period
-    camera.reset(track.children)
-    drive()
-    pause()
-    refresh()
+  function release() {
+    held = undefined
+    for (const button of buttons) button.classList.remove('active')
+    command()
+  }
+
+  function press(direction, input) {
+    if (!running || held) return
+    held = { direction, input }
+    buttons.find(button => button.dataset.simDrive === direction).classList.add('active')
+    command()
   }
 
   function pause() {
     running = false
-    if (!data) return
+    release()
     play.textContent = data.time ? 'Resume simulation' : 'Start simulation'
     $('#state').textContent = data.time ? 'Paused' : 'Ready'
+    buttons.forEach(button => button.disabled = true)
+    refresh()
   }
-  function load() {
-    running = false
-    play.disabled = reset.disabled = true
-    play.textContent = 'Start simulation'
-    data?.delete()
-    model?.delete()
-    data = model = null
-    for (const mesh of track.children) {
-      mesh.geometry.dispose()
-      mesh.material.dispose()
-    }
-    track.clear()
-    track.position.set(0, 0, 0)
+
+  function restart() {
+    mj.mj_resetData(model, data)
+    mj.mj_forward(model, data)
     distance = elapsed = 0
-    try {
-      const world = loadWorld(picker.value)
-      timestep = world.timestep
-      model = mj.MjModel.from_xml_string(modelXML(world))
-      data = new mj.MjData(model)
-      track.add(...world.visuals)
-      showCourse(world.path)
-      restart()
-      play.disabled = reset.disabled = false
-    } catch (error) {
-      console.error(error)
-      camera.reset([])
-      $('#state').textContent = 'Unavailable'
-      $('#course').setAttribute('hidden', '')
-      $('#drive-mode').textContent = 'World unavailable'
-      $('#drive-info').textContent = error.message
-      $('#time').textContent = $('#distance').textContent = $('#speed').textContent = '—'
+    lift.value = 0
+    lift.oninput()
+    pause()
+  }
+
+  speed.oninput = () => {
+    $('#target').textContent = (+speed.value).toFixed(2) + ' m/s'
+    command()
+  }
+  lift.oninput = () => {
+    $('#sim-lift-value').textContent = lift.value + ' mm'
+    command()
+  }
+  for (const button of buttons) {
+    button.onpointerdown = event => {
+      event.preventDefault()
+      button.setPointerCapture(event.pointerId)
+      press(button.dataset.simDrive, event.pointerId)
+    }
+    button.onpointerup = button.onpointercancel = button.onlostpointercapture = event => {
+      if (held?.input === event.pointerId) release()
+    }
+  }
+  window.addEventListener('keydown', event => {
+    if (!document.body.classList.contains('sim') || event.target.closest('input, select, textarea')) return
+    if (event.code === 'Escape') { pause(); return }
+    if (!directions[event.code]) return
+    event.preventDefault()
+    if (!event.repeat) press(directions[event.code], event.code)
+  })
+  window.addEventListener('keyup', event => { if (held?.input === event.code) release() })
+  window.addEventListener('blur', pause)
+  document.addEventListener('visibilitychange', () => { if (document.hidden) pause() })
+
+  function showEye(next) {
+    eye = next
+    canvas.hidden = eye === 'orbit'
+    $('#viewport').classList.toggle('onboard', !canvas.hidden)
+    for (const button of document.querySelectorAll('#views button')) {
+      button.setAttribute('aria-pressed', button.dataset.view === eye)
+    }
+    if (eye !== 'orbit') {
+      if (!sensorRenderer) {
+        sensorRenderer = new T.WebGLRenderer({ preserveDrawingBuffer: true })
+        sensorScene = new T.Scene()
+        sensorScene.background = new T.Color(0x9eb4c6)
+        const ground = new T.Mesh(new T.PlaneGeometry(100000, 100000), new T.MeshBasicMaterial({ color: 0xc5c8c9 }))
+        sensorScene.add(ground)
+        const grid = new T.GridHelper(10000, 50, 0x6a777c, 0x9aa6aa)
+        grid.rotation.x = Math.PI / 2
+        grid.position.z = .1
+        sensorScene.add(grid)
+      }
+      const config = cameraSettings(eye)
+      frame = config.frame
+      const verticalFov = 2 * Math.atan(Math.tan(config.horizontalFov / 2) * config.height / config.width)
+      sensorCamera = new T.PerspectiveCamera(T.MathUtils.radToDeg(verticalFov), config.width / config.height, config.near, config.far)
+      mount = frame.rotation.clone().multiply(new T.Quaternion().setFromRotationMatrix(
+        new T.Matrix4().makeBasis(new T.Vector3(0, -1, 0), new T.Vector3(0, 0, 1), new T.Vector3(-1, 0, 0)),
+      ))
+      canvas.width = config.width
+      canvas.height = config.height
+      sensorRenderer.setSize(config.width, config.height, false)
+      $('#camera-meta').textContent = `${eye === 'left' ? 'Left' : 'Right'} · ${config.width} × ${config.height}`
     }
     refresh()
   }
-  picker.replaceChildren()
-  for (const name of worlds.keys()) {
-    const label = name.replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' ')
-    picker.add(new Option(label[0].toUpperCase() + label.slice(1), name))
+
+  for (const button of document.querySelectorAll('#views button')) {
+    button.onclick = () => showEye(button.dataset.view)
   }
-  if (worlds.has('line_follower.sdf')) picker.value = 'line_follower.sdf'
-  picker.disabled = false
-  picker.onchange = load
-  load()
+
   play.onclick = () => {
     if (running) return pause()
     running = true
     play.textContent = 'Pause simulation'
     $('#state').textContent = 'Running'
+    buttons.forEach(button => button.disabled = false)
     refresh()
   }
   reset.onclick = restart
+  play.disabled = reset.disabled = speed.disabled = lift.disabled = false
+  speed.oninput()
+  restart()
 
-  function step() {
-    if (data.time + 1e-9 >= nextFrame) {
-      drive()
-      nextFrame += camera.period
-    }
-    mj.mj_step(model, data)
-    distance += Math.hypot(data.qvel[0], data.qvel[1]) * timestep
-  }
   return {
-    track,
-    pause,
-    floorZ: -z0 * 1000,
-    get running() {
-      return running
-    },
+    worldOffset, pause,
+    floorZ: 0,
+    get running() { return running },
     update(dt, robot, links) {
-      if (!data) {
-        robot.position.set(0, 0, 0)
-        robot.quaternion.identity()
-        return
-      }
       if (running) {
         elapsed += dt
         while (elapsed >= timestep) {
-          step()
+          mj.mj_step(model, data)
+          distance += Math.hypot(data.qvel[0], data.qvel[1]) * timestep
           elapsed -= timestep
         }
       }
       const q = data.qpos
-      // Keep the orbit target and the shadow camera centred on the moving robot.
-      track.position.set(-1000 * q[0], -1000 * q[1], 0)
-      robot.position.set(0, 0, 1000 * (q[2] - z0))
-      marker.setAttribute('cx', q[0])
-      marker.setAttribute('cy', -q[1])
+      worldOffset.set(-q[0] * 1000, -q[1] * 1000, 0)
+      robot.position.set(0, 0, q[2] * 1000)
       robot.quaternion.set(q[4], q[5], q[6], q[3])
-      wheels.forEach((p, i) => {
-        const wheel = links[parts.indexOf(p)]
-        wheel.quaternion.copy(p.rotation)
-        wheel.rotateOnAxis(p.axis, q[7 + i])
+      wheels.forEach((part, i) => {
+        const wheel = links[parts.indexOf(part)]
+        wheel.quaternion.copy(part.rotation)
+        wheel.rotateOnAxis(part.axis, q[7 + i])
       })
+      links[parts.indexOf(plate)].position.copy(plate.position).addScaledVector(plate.axis, q[9] * 1000)
+      if (eye !== 'orbit' && sensorCamera) {
+        sensorCamera.quaternion.copy(robot.quaternion).multiply(mount)
+        sensorCamera.position.set(q[0] * 1000, q[1] * 1000, q[2] * 1000)
+        sensorCamera.position.add(frame.position.clone().applyQuaternion(robot.quaternion))
+        sensorRenderer.render(sensorScene, sensorCamera)
+        canvas.getContext('2d').drawImage(sensorRenderer.domElement, 0, 0)
+      }
       $('#time').textContent = data.time.toFixed(2) + ' s'
       $('#distance').textContent = distance.toFixed(2) + ' m'
       $('#speed').textContent = Math.hypot(data.qvel[0], data.qvel[1]).toFixed(2) + ' m/s'

@@ -1,13 +1,11 @@
-import { subscribe } from './fleet.js'
-
 const $ = selector => document.querySelector(selector)
-const storageKey = 'linecart.bridge'
+const storageKey = 'robo.bridge'
 
-export function createBridge(setMode, receive) {
+export function createBridge(setMode, receive, subscribe) {
   const endpoint = $('#bridge-url')
   const retryButton = $('#cancel-retry')
   let socket, retry, hint, timeout, attempts = 0, enabled = true, visible = false
-  endpoint.value = 'ws://rusky.local:9090'
+  endpoint.value = 'ws://127.0.0.1:9090'
   try { endpoint.value = localStorage.getItem(storageKey) || endpoint.value } catch { /* private browsing */ }
 
   function clearTimers() {
@@ -42,6 +40,10 @@ export function createBridge(setMode, receive) {
   function connect() {
     if (!visible || !enabled || socket) return
     clearTimers()
+    const namespace = $('#robot-namespace').value.trim().replace(/^\/+|\/+$/g, '')
+    if (namespace && !namespace.split('/').every(part => /^[A-Za-z_][A-Za-z0-9_]*$/.test(part))) {
+      return close('Enter a valid ROS robot namespace.')
+    }
     let url, ws
     try {
       url = new URL(endpoint.value)
@@ -98,11 +100,6 @@ export function createBridge(setMode, receive) {
   }
   retryButton.onclick = stop
   endpoint.oninput = () => { if (!retryButton.hidden) stop() }
-  $('#demo-button').onclick = () => {
-    stop()
-    setMode('demo', 'Local demo · No commands sent to ROS 2')
-  }
-
   return {
     get socket() { return socket },
     setVisible(active) {

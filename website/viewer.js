@@ -60,16 +60,15 @@ function floor() {
   const map = new T.CanvasTexture(texture)
   const shade = new T.Group()
   for (const part of parts) {
-    const { x, y } = part.position
-    const { size, r, h } = part.visuals[0]
-    const w = r ? 2.6 * r : 1.4 * size[0]
-    const depth = r ? Math.max(2 * h, 1.4 * r) : 1.8 * size[1]
+    const box = new T.Box3().setFromObject(buildPart(part))
+    const center = box.getCenter(v())
+    const size = box.getSize(v())
     const patch = new T.Mesh(
-      new T.PlaneGeometry(w, depth),
+      new T.PlaneGeometry(size.x * 1.4, size.y * 1.4),
       new T.MeshBasicMaterial({ map, transparent: true, depthWrite: false }),
     )
     patch.renderOrder = 1
-    patch.position.set(x, y, 0.2)
+    patch.position.set(center.x, center.y, 0.2)
     shade.add(patch)
   }
   ground.add(shade)
@@ -147,7 +146,7 @@ export function createViewer(select) {
     thumbnail.position.sub(box.getCenter(v()))
     const extent = box.getSize(v()).length()
     camera.position.set(0.65, -1, 0.56).setLength(extent * (i === 0 ? 1.87 : 1.59))
-    if (parts[i].id === 'left_wheel') camera.position.x *= -1
+    if (parts[i].id === 'left_wheel_link') camera.position.x *= -1
     camera.lookAt(0, 0, 0)
     renderer.render(scene, camera)
     $('#parts').children[i].querySelector('img').src = canvas.toDataURL()
@@ -157,7 +156,7 @@ export function createViewer(select) {
   const { ground, grid, dial, shadow, shade } = floor()
   const bounds = new T.Box3().setFromObject(robot)
   // Centre the explorer on the chassis even when a footprint frame sits below it.
-  const chassisZ = parts.find((part) => part.id === 'base_link')?.position.z ?? 0
+  const chassisZ = 0
   const floorZ = bounds.min.z - chassisZ
   const fit = Math.max(1, bounds.getSize(v()).length() / 390)
   ground.position.z = floorZ
@@ -209,12 +208,12 @@ export function createViewer(select) {
   function focus(index) {
     const id = parts[index].id
     if (goal || controls.autoRotate) return
-    if (id.startsWith('caster_')) targetDirection = v(-0.92, -1, -0.25)
-    else if (id === 'left_wheel' && camera.position.y < 0.2 * camera.position.length())
+    if (id.includes('_caster_')) targetDirection = v(-0.92, -1, -0.25)
+    else if (id === 'left_wheel_link' && camera.position.y < 0.2 * camera.position.length())
       targetDirection = v(0.78, 1, 0.69)
-    else if (id === 'right_wheel' && camera.position.y > -0.2 * camera.position.length())
+    else if (id === 'right_wheel_link' && camera.position.y > -0.2 * camera.position.length())
       targetDirection = v(0.78, -1, 0.69)
-    else if (id === 'base_link' && camera.position.z < 0) targetDirection = v(0.78, -1, 0.69)
+    else if (id === 'chassis_link' && camera.position.z < 0) targetDirection = v(0.78, -1, 0.69)
   }
   function reset() {
     targetDirection = null
@@ -231,8 +230,8 @@ export function createViewer(select) {
     if (!width || !height) return
     mobile = width <= 700
     const full = document.fullscreenElement || $('main').classList.contains('full')
-    const usableWidth = simMode ? 1540 : mobile ? 440 : Math.max(484, Math.min(600, width * 0.58))
-    const usableHeight = simMode ? 1470 : 460
+    const usableWidth = simMode ? 1050 : mobile ? 440 : Math.max(484, Math.min(600, width * 0.58))
+    const usableHeight = simMode ? 1000 : 460
     const scale =
       Math.min(width / usableWidth, height / usableHeight) / (simMode ? 1 : fit + explosion * 0.34)
     const centerY = full ? 0.5 : mobile ? 0.555 : simMode ? 0.56 : 0.49 + explosion * 0.035
@@ -279,7 +278,9 @@ export function createViewer(select) {
       const [w, d, h] = visual.size
       anchor.set(w * 0.17, d * 0.26, (Math.sign(camera.position.z) * h) / 2)
     }
-    links[selected].children[0].localToWorld(anchor)
+    const mesh = links[selected].children[0]
+    if (visual.kind === 'mesh') mesh.geometry.boundingBox.getCenter(anchor)
+    mesh.localToWorld(anchor)
     const projected = anchor.project(camera)
     const x = ((projected.x + 1) * canvas.clientWidth) / 2,
       y = ((1 - projected.y) * height) / 2
@@ -361,7 +362,7 @@ export function createViewer(select) {
     grid.material.uniforms.light.value = simMode || document.documentElement.classList.contains('light')
     if (simMode && simulation) {
       // Keep the grid registered to the world while the camera follows the robot.
-      grid.position.set(simulation.track.position.x % 152, simulation.track.position.y % 152, 0.3)
+      grid.position.set(simulation.worldOffset.x % 152, simulation.worldOffset.y % 152, 0.3)
     } else {
       grid.position.set(0, 0, 0)
     }
@@ -418,8 +419,6 @@ export function createViewer(select) {
     setMode(sim, physics) {
       simMode = sim
       simulation = physics
-      if (physics && !physics.track.parent) ground.add(physics.track)
-      if (physics) physics.track.visible = sim
       explosion = goal = 0
       for (const guide of guides) if (guide) guide.visible = false
       robot.position.set(0, 0, 0)
@@ -430,7 +429,7 @@ export function createViewer(select) {
       }
       tag.hidden = sim
       pointer.style.display = sim ? 'none' : ''
-      // Preserve depth precision for the tape and grid just above the SDF plane.
+      // Preserve depth precision for the floor and grid just above the SDF plane.
       camera.near = sim ? 30 : 5
       grid.scale.setScalar(sim ? 4 : 1)
       shadow.visible = !sim

@@ -1,4 +1,9 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40" fill="#bdff49">
-<path d="m2 11 18-10 18 10-18 10zm10 0 8 4.4 8-4.4-8-4.4z" fill-rule="evenodd"/>
-<path d="m2 15 18 10 18-10v6L20 31 2 21zm0 10 18 10 18-10v5L20 40 2 30z"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40">
+  <rect x="5" y="8" width="30" height="25" rx="9" fill="#bdff49"/>
+  <rect x="1" y="15" width="5" height="13" rx="2" fill="#bdff49"/>
+  <rect x="34" y="15" width="5" height="13" rx="2" fill="#bdff49"/>
+  <rect x="12" y="3" width="16" height="7" rx="3" fill="#bdff49"/>
+  <circle cx="14" cy="17" r="3" fill="#182116"/>
+  <circle cx="26" cy="17" r="3" fill="#182116"/>
+  <path d="M15 25h10" stroke="#182116" stroke-width="2.5" stroke-linecap="round"/>
 </svg>

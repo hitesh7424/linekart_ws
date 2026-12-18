@@ -1,0 +1,12 @@
+<?xml version="1.0"?>
+<robot xmlns:xacro="http://www.ros.org/wiki/xacro">
+  <xacro:include filename="sensors/ydlidar_x2.xacro"/>
+  <xacro:include filename="sensors/stereo_camera.xacro"/>
+  <xacro:include filename="sensors/ir_module.xacro"/>
+
+  <xacro:macro name="sensors" params="parent:=chassis_link ns_prefix:='' tf_prefix:=''">
+    <xacro:ydlidar_x2 parent="${parent}" ns_prefix="${ns_prefix}" tf_prefix="${tf_prefix}"/>
+    <xacro:stereo_camera parent="${parent}" ns_prefix="${ns_prefix}" tf_prefix="${tf_prefix}"/>
+    <xacro:ir_module parent="${parent}" ns_prefix="${ns_prefix}" tf_prefix="${tf_prefix}"/>
+  </xacro:macro>
+</robot>

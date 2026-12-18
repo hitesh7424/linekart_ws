@@ -18,8 +18,6 @@
     "@fontsource-variable/space-grotesk": "^5.3.1",
     "@fontsource/ibm-plex-mono": "^5.3.2",
     "@mujoco/mujoco": "^4.1.0",
-    "@techstark/opencv-js": "^5.0.0-release.1",
-    "js-yaml": "^5.6.0",
     "lucide": "^1.91.0",
     "three": "^0.182.0"
   },

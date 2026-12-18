@@ -1,0 +1,317 @@
+<?xml version="1.0"?>
+<sdf version="1.9">
+  <world name="room">
+    <physics name="1ms" type="dart">
+      <max_step_size>0.004</max_step_size>
+      <real_time_factor>1</real_time_factor>
+    </physics>
+    <plugin filename="gz-sim-physics-system" name="gz::sim::systems::Physics"/>
+    <plugin filename="gz-sim-user-commands-system" name="gz::sim::systems::UserCommands"/>
+    <plugin filename="gz-sim-scene-broadcaster-system" name="gz::sim::systems::SceneBroadcaster"/>
+    <plugin filename="gz-sim-sensors-system" name="gz::sim::systems::Sensors">
+      <render_engine>ogre2</render_engine>
+    </plugin>
+
+    <scene>
+      <ambient>0.55 0.52 0.48 1</ambient>
+      <background>0.75 0.82 0.90 1</background>
+      <shadows>true</shadows>
+    </scene>
+
+    <light type="directional" name="sun">
+      <cast_shadows>true</cast_shadows>
+      <pose>0 0 10 0 0 0</pose>
+      <diffuse>0.75 0.72 0.66 1</diffuse>
+      <specular>0.2 0.2 0.2 1</specular>
+      <direction>-0.4 0.2 -0.9</direction>
+    </light>
+
+    <light type="point" name="hall_ceiling_light">
+      <pose>-1.5 0.4 2.3 0 0 0</pose>
+      <diffuse>0.95 0.90 0.80 1</diffuse>
+      <specular>0.2 0.2 0.2 1</specular>
+      <attenuation><range>8.0</range><constant>0.3</constant><linear>0.08</linear><quadratic>0.01</quadratic></attenuation>
+      <cast_shadows>false</cast_shadows>
+    </light>
+    <light type="point" name="kitchen_ceiling_light">
+      <pose>2.4 -1.4 2.3 0 0 0</pose>
+      <diffuse>0.95 0.93 0.88 1</diffuse>
+      <specular>0.2 0.2 0.2 1</specular>
+      <attenuation><range>7.0</range><constant>0.35</constant><linear>0.09</linear><quadratic>0.01</quadratic></attenuation>
+      <cast_shadows>false</cast_shadows>
+    </light>
+    <light type="point" name="bedroom1_light">
+      <pose>-2.0 -2.2 2.2 0 0 0</pose>
+      <diffuse>0.95 0.86 0.72 1</diffuse>
+      <specular>0.15 0.15 0.15 1</specular>
+      <attenuation><range>6.5</range><constant>0.4</constant><linear>0.1</linear><quadratic>0.01</quadratic></attenuation>
+      <cast_shadows>false</cast_shadows>
+    </light>
+    <light type="point" name="bedroom2_light">
+      <pose>2.0 2.0 2.2 0 0 0</pose>
+      <diffuse>0.95 0.88 0.76 1</diffuse>
+      <specular>0.15 0.15 0.15 1</specular>
+      <attenuation><range>6.5</range><constant>0.4</constant><linear>0.1</linear><quadratic>0.01</quadratic></attenuation>
+      <cast_shadows>false</cast_shadows>
+    </light>
+
+    <include>
+      <uri>model://room_model_v1</uri>
+    </include>
+
+    <!-- Hall woven rug (flush 2 mm visual so robot drives smoothly over it) -->
+    <model name="hall_rug">
+      <static>true</static>
+      <pose>-1.5 0.4 0.011 0 0 0</pose>
+      <link name="link">
+        <visual name="rug_outer">
+          <geometry><box><size>2.2 1.4 0.002</size></box></geometry>
+          <material><ambient>0.68 0.34 0.24 1</ambient><diffuse>0.74 0.38 0.27 1</diffuse></material>
+        </visual>
+        <visual name="rug_inner">
+          <pose>0 0 0.0005 0 0 0</pose>
+          <geometry><box><size>1.8 1.0 0.002</size></box></geometry>
+          <material><ambient>0.82 0.75 0.62 1</ambient><diffuse>0.88 0.80 0.66 1</diffuse></material>
+        </visual>
+      </link>
+    </model>
+
+    <!-- Hall sofa against west wall -->
+    <model name="hall_sofa">
+      <static>true</static>
+      <pose>-3.55 0.35 0.01 0 0 0</pose>
+      <link name="link">
+        <visual name="seat">
+          <pose>0 0 0.22 0 0 0</pose>
+          <geometry><box><size>0.75 1.75 0.28</size></box></geometry>
+          <material><ambient>0.55 0.26 0.20 1</ambient><diffuse>0.66 0.32 0.24 1</diffuse></material>
+        </visual>
+        <collision name="seat_col">
+          <pose>0 0 0.22 0 0 0</pose>
+          <geometry><box><size>0.75 1.75 0.28</size></box></geometry>
+        </collision>
+        <visual name="backrest">
+          <pose>-0.28 0 0.50 0 0 0</pose>
+          <geometry><box><size>0.18 1.75 0.48</size></box></geometry>
+          <material><ambient>0.50 0.23 0.18 1</ambient><diffuse>0.60 0.28 0.22 1</diffuse></material>
+        </visual>
+        <collision name="backrest_col">
+          <pose>-0.28 0 0.50 0 0 0</pose>
+          <geometry><box><size>0.18 1.75 0.48</size></box></geometry>
+        </collision>
+        <visual name="arm_left">
+          <pose>0 0.80 0.36 0 0 0</pose>
+          <geometry><box><size>0.75 0.15 0.34</size></box></geometry>
+          <material><ambient>0.50 0.23 0.18 1</ambient><diffuse>0.60 0.28 0.22 1</diffuse></material>
+        </visual>
+        <visual name="arm_right">
+          <pose>0 -0.80 0.36 0 0 0</pose>
+          <geometry><box><size>0.75 0.15 0.34</size></box></geometry>
+          <material><ambient>0.50 0.23 0.18 1</ambient><diffuse>0.60 0.28 0.22 1</diffuse></material>
+        </visual>
+        <visual name="cushion_1">
+          <pose>-0.08 0.36 0.40 0 0.2 0</pose>
+          <geometry><box><size>0.16 0.32 0.24</size></box></geometry>
+          <material><ambient>0.82 0.72 0.52 1</ambient><diffuse>0.88 0.78 0.58 1</diffuse></material>
+        </visual>
+        <visual name="cushion_2">
+          <pose>-0.08 -0.36 0.40 0 0.2 0</pose>
+          <geometry><box><size>0.16 0.32 0.24</size></box></geometry>
+          <material><ambient>0.26 0.45 0.48 1</ambient><diffuse>0.32 0.54 0.58 1</diffuse></material>
+        </visual>
+      </link>
+    </model>
+
+    <!-- Hall potted plant -->
+    <model name="hall_plant">
+      <static>true</static>
+      <pose>-3.70 1.45 0.01 0 0 0</pose>
+      <link name="link">
+        <visual name="pot">
+          <pose>0 0 0.18 0 0 0</pose>
+          <geometry><cylinder><radius>0.16</radius><length>0.36</length></cylinder></geometry>
+          <material><ambient>0.62 0.32 0.20 1</ambient><diffuse>0.72 0.38 0.24 1</diffuse></material>
+        </visual>
+        <collision name="pot_col">
+          <pose>0 0 0.18 0 0 0</pose>
+          <geometry><cylinder><radius>0.16</radius><length>0.36</length></cylinder></geometry>
+        </collision>
+        <visual name="foliage_1">
+          <pose>0 0 0.50 0 0 0</pose>
+          <geometry><sphere><radius>0.24</radius></sphere></geometry>
+          <material><ambient>0.16 0.42 0.18 1</ambient><diffuse>0.22 0.55 0.24 1</diffuse></material>
+        </visual>
+        <visual name="foliage_2">
+          <pose>0.06 0.05 0.68 0 0 0</pose>
+          <geometry><sphere><radius>0.16</radius></sphere></geometry>
+          <material><ambient>0.20 0.48 0.22 1</ambient><diffuse>0.26 0.60 0.28 1</diffuse></material>
+        </visual>
+      </link>
+    </model>
+
+    <!-- Wall art above hall sofa (scaled to 0.40 m wall) -->
+    <model name="wall_art_1">
+      <static>true</static>
+      <pose>-4.02 0.35 0.24 0 0 0</pose>
+      <link name="link">
+        <visual name="frame">
+          <geometry><box><size>0.04 0.80 0.24</size></box></geometry>
+          <material><ambient>0.22 0.16 0.12 1</ambient><diffuse>0.28 0.20 0.15 1</diffuse></material>
+        </visual>
+        <visual name="canvas">
+          <pose>0.015 0 0 0 0 0</pose>
+          <geometry><box><size>0.02 0.72 0.18</size></box></geometry>
+          <material><ambient>0.82 0.64 0.32 1</ambient><diffuse>0.90 0.72 0.38 1</diffuse></material>
+        </visual>
+      </link>
+    </model>
+
+    <!-- Bedroom 1 pillows, rug, desk chair & lamp -->
+    <model name="bedroom1_decor">
+      <static>true</static>
+      <pose>0 0 0.01 0 0 0</pose>
+      <link name="link">
+        <visual name="bed1_pillow_1">
+          <pose>-3.62 -2.10 0.56 0 0 0</pose>
+          <geometry><box><size>0.36 0.52 0.12</size></box></geometry>
+          <material><ambient>0.90 0.90 0.88 1</ambient><diffuse>0.96 0.96 0.94 1</diffuse></material>
+        </visual>
+        <visual name="bed1_pillow_2">
+          <pose>-3.62 -2.75 0.56 0 0 0</pose>
+          <geometry><box><size>0.36 0.52 0.12</size></box></geometry>
+          <material><ambient>0.90 0.90 0.88 1</ambient><diffuse>0.96 0.96 0.94 1</diffuse></material>
+        </visual>
+        <visual name="bed1_rug">
+          <pose>-1.80 -1.90 0.001 0 0 0</pose>
+          <geometry><box><size>1.4 0.9 0.002</size></box></geometry>
+          <material><ambient>0.34 0.44 0.56 1</ambient><diffuse>0.40 0.52 0.66 1</diffuse></material>
+        </visual>
+        <visual name="lamp_base">
+          <pose>-0.55 -2.95 1.03 0 0 0</pose>
+          <geometry><cylinder><radius>0.08</radius><length>0.04</length></cylinder></geometry>
+          <material><ambient>0.75 0.62 0.30 1</ambient><diffuse>0.85 0.72 0.36 1</diffuse></material>
+        </visual>
+        <visual name="lamp_stem">
+          <pose>-0.55 -2.95 1.15 0 0 0</pose>
+          <geometry><cylinder><radius>0.02</radius><length>0.24</length></cylinder></geometry>
+          <material><ambient>0.75 0.62 0.30 1</ambient><diffuse>0.85 0.72 0.36 1</diffuse></material>
+        </visual>
+        <visual name="lamp_shade">
+          <pose>-0.55 -2.95 1.32 0 0 0</pose>
+          <geometry><cylinder><radius>0.14</radius><length>0.18</length></cylinder></geometry>
+          <material><ambient>0.95 0.90 0.78 1</ambient><diffuse>0.98 0.94 0.82 1</diffuse><emissive>0.35 0.30 0.20 1</emissive></material>
+        </visual>
+      </link>
+    </model>
+
+    <!-- Bedroom 1 desk chair -->
+    <model name="desk_chair">
+      <static>true</static>
+      <pose>-1.20 -2.30 0.01 0 0 0</pose>
+      <link name="link">
+        <visual name="seat">
+          <pose>0 0 0.44 0 0 0</pose>
+          <geometry><box><size>0.46 0.46 0.06</size></box></geometry>
+          <material><ambient>0.20 0.22 0.26 1</ambient><diffuse>0.28 0.30 0.35 1</diffuse></material>
+        </visual>
+        <collision name="seat_col">
+          <pose>0 0 0.44 0 0 0</pose>
+          <geometry><box><size>0.46 0.46 0.06</size></box></geometry>
+        </collision>
+        <visual name="back">
+          <pose>0 0.20 0.72 0 0 0</pose>
+          <geometry><box><size>0.44 0.06 0.50</size></box></geometry>
+          <material><ambient>0.20 0.22 0.26 1</ambient><diffuse>0.28 0.30 0.35 1</diffuse></material>
+        </visual>
+        <visual name="stem">
+          <pose>0 0 0.22 0 0 0</pose>
+          <geometry><cylinder><radius>0.03</radius><length>0.42</length></cylinder></geometry>
+          <material><ambient>0.55 0.58 0.60 1</ambient><diffuse>0.68 0.70 0.72 1</diffuse></material>
+        </visual>
+      </link>
+    </model>
+
+    <!-- Bedroom 2 pillows, nightstand & plant -->
+    <model name="bedroom2_decor">
+      <static>true</static>
+      <pose>0 0 0.01 0 0 0</pose>
+      <link name="link">
+        <visual name="bed2_pillow_1">
+          <pose>2.52 1.65 0.56 0 0 0</pose>
+          <geometry><box><size>0.36 0.52 0.12</size></box></geometry>
+          <material><ambient>0.90 0.90 0.88 1</ambient><diffuse>0.96 0.96 0.94 1</diffuse></material>
+        </visual>
+        <visual name="bed2_pillow_2">
+          <pose>2.52 2.35 0.56 0 0 0</pose>
+          <geometry><box><size>0.36 0.52 0.12</size></box></geometry>
+          <material><ambient>0.90 0.90 0.88 1</ambient><diffuse>0.96 0.96 0.94 1</diffuse></material>
+        </visual>
+        <visual name="nightstand">
+          <pose>0.85 2.55 0.25 0 0 0</pose>
+          <geometry><box><size>0.46 0.46 0.50</size></box></geometry>
+          <material><ambient>0.42 0.28 0.16 1</ambient><diffuse>0.52 0.34 0.20 1</diffuse></material>
+        </visual>
+        <collision name="nightstand_col">
+          <pose>0.85 2.55 0.25 0 0 0</pose>
+          <geometry><box><size>0.46 0.46 0.50</size></box></geometry>
+        </collision>
+        <visual name="night_lamp">
+          <pose>0.85 2.55 0.62 0 0 0</pose>
+          <geometry><cylinder><radius>0.12</radius><length>0.20</length></cylinder></geometry>
+          <material><ambient>0.95 0.88 0.72 1</ambient><diffuse>0.98 0.92 0.78 1</diffuse><emissive>0.32 0.28 0.18 1</emissive></material>
+        </visual>
+      </link>
+    </model>
+
+    <!-- Kitchen props & barstools -->
+    <model name="kitchen_decor">
+      <static>true</static>
+      <pose>0 0 0.01 0 0 0</pose>
+      <link name="link">
+        <visual name="stove_pad">
+          <pose>2.30 -1.30 1.005 0 0 0</pose>
+          <geometry><box><size>0.58 0.52 0.015</size></box></geometry>
+          <material><ambient>0.10 0.10 0.12 1</ambient><diffuse>0.14 0.14 0.16 1</diffuse><specular>0.4 0.4 0.4 1</specular></material>
+        </visual>
+        <visual name="pot_on_stove">
+          <pose>2.30 -1.30 1.08 0 0 0</pose>
+          <geometry><cylinder><radius>0.11</radius><length>0.14</length></cylinder></geometry>
+          <material><ambient>0.65 0.68 0.72 1</ambient><diffuse>0.78 0.80 0.84 1</diffuse><specular>0.5 0.5 0.5 1</specular></material>
+        </visual>
+        <visual name="fruit_bowl">
+          <pose>1.80 -1.75 1.05 0 0 0</pose>
+          <geometry><cylinder><radius>0.14</radius><length>0.08</length></cylinder></geometry>
+          <material><ambient>0.78 0.42 0.22 1</ambient><diffuse>0.88 0.48 0.26 1</diffuse></material>
+        </visual>
+        <visual name="stool_1_seat">
+          <pose>1.15 -1.20 0.62 0 0 0</pose>
+          <geometry><cylinder><radius>0.18</radius><length>0.06</length></cylinder></geometry>
+          <material><ambient>0.42 0.26 0.15 1</ambient><diffuse>0.52 0.32 0.18 1</diffuse></material>
+        </visual>
+        <visual name="stool_1_leg">
+          <pose>1.15 -1.20 0.30 0 0 0</pose>
+          <geometry><cylinder><radius>0.03</radius><length>0.60</length></cylinder></geometry>
+          <material><ambient>0.20 0.20 0.22 1</ambient><diffuse>0.28 0.28 0.30 1</diffuse></material>
+        </visual>
+        <collision name="stool_1_col">
+          <pose>1.15 -1.20 0.32 0 0 0</pose>
+          <geometry><cylinder><radius>0.18</radius><length>0.64</length></cylinder></geometry>
+        </collision>
+        <visual name="stool_2_seat">
+          <pose>1.15 -1.85 0.62 0 0 0</pose>
+          <geometry><cylinder><radius>0.18</radius><length>0.06</length></cylinder></geometry>
+          <material><ambient>0.42 0.26 0.15 1</ambient><diffuse>0.52 0.32 0.18 1</diffuse></material>
+        </visual>
+        <visual name="stool_2_leg">
+          <pose>1.15 -1.85 0.30 0 0 0</pose>
+          <geometry><cylinder><radius>0.03</radius><length>0.60</length></cylinder></geometry>
+          <material><ambient>0.20 0.20 0.22 1</ambient><diffuse>0.28 0.28 0.30 1</diffuse></material>
+        </visual>
+        <collision name="stool_2_col">
+          <pose>1.15 -1.85 0.32 0 0 0</pose>
+          <geometry><cylinder><radius>0.18</radius><length>0.64</length></cylinder></geometry>
+        </collision>
+      </link>
+    </model>
+  </world>
+</sdf>

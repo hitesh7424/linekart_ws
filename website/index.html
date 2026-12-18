@@ -7,29 +7,29 @@
       if (window.openingPortableCopy)
         location.replace(
           (location.pathname.endsWith("/dist/index.html") ? "./" : "./dist/") +
-            "LineCart.html" +
+            "Robo.html" +
             location.hash,
         );
     </script>
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>LineCart — Robot Explorer</title>
+    <title>Robo — Robot Explorer</title>
     <meta
       name="description"
-      content="Explore LineCart's ROS 2 robot model, inspect the assembly and run a MuJoCo simulation in your browser."
+      content="Explore Robo's ROS 2 robot model, inspect the assembly and run a MuJoCo simulation in your browser."
     />
     <link rel="icon" href="./mark.svg" />
     <link rel="stylesheet" href="./style.css" />
   </head>
   <body>
     <header>
-      <a class="brand" href="#home"><img src="./mark.svg" alt="" />LineCart</a>
+      <a class="brand" href="#home"><img src="./mark.svg" alt="" />Robo</a>
       <nav>
         <a href="#home">Home</a><a href="#simulation">Live Simulation</a>
         <a href="#dashboard">Dashboard</a>
         <a href="#documentation">Documentation</a><a href="#about">About</a>
       </nav>
       <div class="system">
-        <span><i class="led"></i>System online</span>
+        <span><i class="led"></i>3D explorer</span>
         <button id="theme" aria-label="Switch theme" title="Switch theme">
           <i data-lucide="sun"></i>
         </button>
@@ -40,9 +40,9 @@
       <div id="viewport">
         <canvas
           id="scene"
-          aria-label="Interactive LineCart model. Drag to orbit and pinch or scroll to zoom."
+          aria-label="Interactive Robo model. Drag to orbit and pinch or scroll to zoom."
         ></canvas>
-        <canvas id="camera" class="simulation" aria-label="LineKart front camera" hidden></canvas>
+        <canvas id="camera" class="simulation" aria-label="Robo simulated stereo camera" hidden></canvas>
         <span class="simulation" id="camera-meta"></span>
         <svg id="pointer" aria-hidden="true">
           <path />
@@ -52,8 +52,8 @@
         <div id="tag"></div>
         <div class="intro home">
           <div class="eyebrow">Robot explorer</div>
-          <h1>LineCart<span>.</span></h1>
-          <p>A line-following robot built with ROS 2 Lyrical.</p>
+          <h1>Robo<span>.</span></h1>
+          <p>Explore the CAD assembly, test the drive base in your browser, or connect to Robo in Gazebo.</p>
           <button class="link" id="workspace">
             Workspace overview <i data-lucide="arrow-up-right"></i>
           </button>
@@ -66,8 +66,8 @@
         <div class="tools">
           <div id="views" class="modes simulation" role="group" aria-label="Camera view">
             <button data-view="orbit" aria-pressed="true">Orbit</button>
-            <button data-view="normal" aria-pressed="false">Normal</button>
-            <button data-view="debug" aria-pressed="false">Debug</button>
+            <button data-view="left" aria-pressed="false">Left eye</button>
+            <button data-view="right" aria-pressed="false">Right eye</button>
           </div>
           <div class="modes home">
             <button id="assembled" aria-pressed="true">
@@ -135,10 +135,7 @@
       <aside class="simulation">
         <section class="card control">
           <h2><i data-lucide="activity"></i>Simulation</h2>
-          <label class="world-picker" for="world">
-            World
-            <select id="world" disabled></select>
-          </label>
+          <div class="readouts"><div>World <strong>Empty floor</strong></div></div>
           <div class="readouts">
             <div>Physics <strong id="state">Loading…</strong></div>
             <div>Time <strong id="time">0.00 s</strong></div>
@@ -151,7 +148,7 @@
           <input
             id="throttle"
             type="range"
-            max="0.55"
+            min="0.05" max="0.33" value="0.15"
             step="0.01"
             disabled
           />
@@ -168,12 +165,16 @@
           </div>
         </section>
         <section class="card notes">
-          <h2><i data-lucide="route"></i><span id="drive-mode">Camera PID</span></h2>
-          <svg id="course" aria-label="Course and robot position" role="img" hidden>
-            <polygon></polygon>
-            <circle></circle>
-          </svg>
-          <p id="drive-info" role="status">Loading simulation…</p>
+          <h2><i data-lucide="gamepad-2"></i>Manual drive</h2>
+          <div id="sim-pad">
+            <button data-sim-drive="forward" aria-label="Sim forward" disabled>↑</button>
+            <button data-sim-drive="left" aria-label="Sim turn left" disabled>↶</button>
+            <button data-sim-drive="back" aria-label="Sim reverse" disabled>↓</button>
+            <button data-sim-drive="right" aria-label="Sim turn right" disabled>↷</button>
+          </div>
+          <p>Start simulation, then hold a direction or use WASD / arrow keys.</p>
+          <label for="sim-lift">Top plate <output id="sim-lift-value">0 mm</output></label>
+          <input id="sim-lift" type="range" min="0" max="45" step="1" value="0" disabled />
         </section>
       </aside>
     </main>
@@ -187,9 +188,9 @@
       </div>
       <a
         id="source"
-        download="linekart.urdf.xacro"
+        download="robo.urdf"
         title="Download model source"
-        ><i data-lucide="file-code"></i>linekart.urdf.xacro<i
+        ><i data-lucide="file-code"></i>robo.urdf<i
           data-lucide="download"
         ></i
       ></a>
@@ -197,136 +198,73 @@
 
     <div id="dashboard" role="main" hidden>
       <div class="dash-top">
-        <div class="station-title">
-          <h1>Ground station</h1>
-          <span id="feed-mode"></span>
-        </div>
+        <h1>Robo control</h1>
         <form id="bridge-form">
-          <label for="bridge-url"><i data-lucide="radio"></i>ROS 2 bridge</label>
+          <label for="bridge-url">ROS 2 bridge</label>
           <input id="bridge-url" type="url" required spellcheck="false" autocomplete="off" />
-          <button id="connect" class="primary"><i data-lucide="plug"></i><span>Connect</span></button>
+          <label for="robot-namespace">Namespace</label>
+          <input id="robot-namespace" placeholder="Default" autocomplete="off" />
+          <button id="connect" class="primary">Connect</button>
         </form>
-        <button id="stop-fleet"><i data-lucide="circle-stop"></i>Stop all robots</button>
+      </div>
+      <div class="bridge-status">
+        <i data-lucide="radio"></i><span id="bridge-status" role="status"></span>
+        <button id="cancel-retry" hidden>Cancel retry</button>
       </div>
 
       <div class="dash-grid">
-        <section class="fleet-panel">
-          <h2><i data-lucide="boxes"></i>Robot fleet <small>04</small></h2>
-          <div id="robot-list"></div>
-        </section>
-
-        <section class="map-panel">
-          <div class="map-toolbar">
-            <h2><i data-lucide="map"></i><select id="map-world" aria-label="Dashboard world"></select></h2>
-            <input hidden type="file" id="world-file" accept=".sdf,.world" aria-label="Open local world" />
-            <span id="map-telemetry"></span>
-            <button id="follow" aria-pressed="false" title="Track selected robot">
-              <i data-lucide="locate-fixed"></i><span>Follow</span>
-            </button>
-            <button id="layers" aria-label="Map layers" title="Map layers" popovertarget="layer-menu">
-              <i data-lucide="layers"></i>
-            </button>
-            <div id="layer-menu" popover>
-              <label><input type="checkbox" checked data-layer="grid"/>Grid</label>
-              <label><input type="checkbox" checked data-layer="occupancy"/>Sensor map</label>
-              <label><input type="checkbox" checked data-layer="labels"/>Labels</label>
-              <label><input type="checkbox" checked data-layer="trails"/>Motion trails</label>
-              <label><input type="checkbox" checked data-layer="routes"/>Other routes</label>
-            </div>
-            <button id="zoom-reset" aria-label="Fit map" title="Fit map"><i data-lucide="scan"></i></button>
-            <button id="expand-map" aria-label="Expand map" title="Expand map" aria-pressed="false">
-              <i data-lucide="maximize"></i><i data-lucide="minimize"></i>
-            </button>
+        <section class="robot-scene">
+          <div class="robot-heading">
+            <h2><i data-lucide="map"></i>Live LiDAR</h2>
+            <span id="map-feed">Waiting for robot</span>
           </div>
-          <div id="floor"></div>
-          <div class="map-readout">
-            <span id="scale"></span>
-            <span id="cursor-xy"></span>
-            <div class="zoom-controls">
-              <button id="zoom-out" aria-label="Zoom out" title="Zoom out"><i data-lucide="minus"></i></button>
-              <output id="zoom-level" aria-label="Map zoom"></output>
-              <button id="zoom-in" aria-label="Zoom in" title="Zoom in"><i data-lucide="plus"></i></button>
-            </div>
+          <svg id="scan-map" viewBox="-4.1 -4.1 8.2 8.2" role="img" aria-label="Robot-relative LiDAR scan within four metres"></svg>
+          <div class="robot-legend">
+            <span><i class="robot-key"></i>Robo</span>
+            <span><i class="scan-key"></i>LiDAR returns · 4 m view</span>
           </div>
-          <div class="navigation">
-            <div class="goal-heading">
-              <label for="destination"><i data-lucide="route"></i>Route planner</label>
-              <span id="goal-status" role="status"></span>
-            </div>
-            <div class="goal-controls">
-              <select id="destination" aria-label="Destination">
-                <option value="">Choose destination</option>
-              </select>
-              <button class="primary" id="send-goal" disabled></button>
-              <button id="cancel-goal" title="Cancel route" aria-label="Cancel route" disabled>
-                <i data-lucide="circle-stop"></i>
-              </button>
-            </div>
+          <div class="robot-metrics">
+            <div><span>Speed</span><output id="linear">—</output></div>
+            <div><span>Turn rate</span><output id="angular">—</output></div>
+            <div><span>Top plate</span><output id="lift-height">—</output></div>
+            <div><span>Nearest obstacle</span><output id="lidar-distance">—</output></div>
+            <div><span>Floor distance (IR)</span><output id="ir-distance">—</output></div>
+            <div><span>Odometry X / Y</span><output id="pose">—</output></div>
           </div>
         </section>
 
-        <section class="telemetry">
-          <h2><i data-lucide="activity"></i>Telemetry <small id="telemetry-id"></small></h2>
-          <div class="metrics">
-            <div>Speed<strong id="linear"></strong> m/s</div>
-            <div>Turn rate<strong id="angular"></strong> rad/s</div>
-            <div>Heading<i data-lucide="navigation-2"></i><strong id="heading"></strong>°</div>
-            <div>XY<strong id="position"></strong> m</div>
-          </div>
-          <code id="odom-topic"></code>
-        </section>
-
-        <section class="pendant">
-          <h2><i data-lucide="gamepad-2"></i>Drive control <small id="target-id"></small></h2>
-          <button id="manual" role="switch" aria-checked="false">Manual control<span></span></button>
+        <section class="robot-controls">
+          <h2><i data-lucide="gamepad-2"></i>Drive</h2>
+          <button id="manual" role="switch" aria-checked="false" disabled>Enable drive</button>
           <div id="pad">
-            <button data-drive="forward" aria-label="Forward"><i data-lucide="move-up"></i></button>
-            <button data-drive="left" aria-label="Rotate left"><i data-lucide="rotate-ccw"></i></button>
-            <button data-drive="right" aria-label="Rotate right"><i data-lucide="rotate-cw"></i></button>
-            <button data-drive="back" aria-label="Reverse"><i data-lucide="move-down"></i></button>
-            <button id="stop" aria-label="Stop selected robot">Stop</button>
+            <button data-drive="forward" aria-label="Forward" disabled><i data-lucide="move-up"></i></button>
+            <button data-drive="left" aria-label="Turn left" disabled><i data-lucide="rotate-ccw"></i></button>
+            <button data-drive="right" aria-label="Turn right" disabled><i data-lucide="rotate-cw"></i></button>
+            <button data-drive="back" aria-label="Reverse" disabled><i data-lucide="move-down"></i></button>
+            <button id="stop" disabled><i data-lucide="circle-stop"></i>Stop</button>
           </div>
-          <p id="drive-hint" role="status"></p>
-          <div class="limits">
-            <div class="speed-row">
-              <label for="velocity-value">Linear <span>m/s</span></label>
-              <button aria-label="Decrease linear speed" data-step="-0.1"><i data-lucide="minus"></i></button>
-              <input id="velocity-value" type="number" inputmode="decimal" min="0" max="5" step="0.01" value="0.15" />
-              <button aria-label="Increase linear speed" data-step="0.1"><i data-lucide="plus"></i></button>
-              <input type="range" aria-label="Linear speed" id="velocity" min="0" max="5" step="0.01" value="0.15" />
+          <p id="drive-hint">Hold a direction, WASD, or an arrow key. Release to stop.</p>
+          <div class="speed-setting">
+            <label for="velocity">Drive speed <output id="velocity-value">0.25 m/s</output></label>
+            <input id="velocity" type="range" min="0.05" max="0.33" step="0.01" value="0.25" />
+          </div>
+          <div class="speed-setting">
+            <label for="rotation">Turn speed <output id="rotation-value">0.35 rad/s</output></label>
+            <input id="rotation" type="range" min="0.05" max="2" step="0.05" value="0.35" />
+          </div>
+          <div class="lift-controls">
+            <h2><i data-lucide="layers"></i>Top plate</h2>
+            <div>
+              <button id="raise-plate" class="primary" disabled>Raise plate</button>
+              <button id="lower-plate" disabled>Lower plate</button>
             </div>
-            <div class="speed-row">
-              <label for="rotation-value">Angular <span>rad/s</span></label>
-              <button aria-label="Decrease angular speed" data-step="-0.1"><i data-lucide="minus"></i></button>
-              <input id="rotation-value" type="number" inputmode="decimal" min="0" max="5" step="0.01" value="0.70" />
-              <button aria-label="Increase angular speed" data-step="0.1"><i data-lucide="plus"></i></button>
-              <input type="range" aria-label="Angular speed" id="rotation" min="0" max="5" step="0.01" value="0.70" />
-            </div>
+            <p id="lift-status" role="status">Stop driving before moving the lift.</p>
           </div>
-          <div class="mission-actions">
-            <button id="return-home"><i data-lucide="house"></i>Return home</button>
-            <button id="failsafes" popovertarget="fault-panel"><i data-lucide="shield-alert"></i>Failsafes</button>
-          </div>
-          <div id="fault-panel" popover>
-            <h2>Simulated failsafes <small id="fault-id"></small></h2>
-            <p id="fault-status" role="status"></p>
-            <div class="fault-actions">
-              <button data-fault="estop"><i data-lucide="circle-stop"></i>Emergency stop</button>
-              <button data-fault="collision">Collision</button>
-              <button data-fault="line_lost">Line lost</button>
-              <button data-fault="battery_down">Low battery</button>
-              <button data-fault="battery_dead">Battery dead</button>
-              <button data-fault="clear">Clear faults</button>
-            </div>
-          </div>
-          <div class="shortcuts"><i data-lucide="keyboard"></i><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> or arrow keys</div>
         </section>
       </div>
 
-      <div class="dash-bottom">
-        <i data-lucide="radio"></i><span id="bridge-status" role="status"></span>
-        <button id="cancel-retry" hidden>Cancel retry</button>
-        <button id="demo-button">Local demo</button>
+      <div class="drive-footer">
+        <span>ROS 2 · Gazebo</span>
         <a href="#documentation" class="link">Setup guide <i data-lucide="arrow-up-right"></i></a>
       </div>
     </div>
@@ -335,7 +273,7 @@
       <div class="eyebrow">Documentation</div>
       <h1>Workspace setup<span>.</span></h1>
       <p>
-        Build LineCart on an Ubuntu 26.04 laptop with ROS 2 Lyrical and Bash.
+        Build Robo on an Ubuntu 26.04 laptop with ROS 2 Lyrical and Bash.
       </p>
       <h2>01 &nbsp; Install ROS 2 Lyrical</h2>
       <p>
@@ -347,21 +285,21 @@
           >official Ubuntu installation guide ↗</a
         >
         to configure your locale and the ROS apt repository. Then install the
-        desktop tools, Xacro and the RViz tutorial package.
+        desktop tools, Xacro and rosbridge server.
       </p>
       <pre>
 sudo apt update
-sudo apt install ros-lyrical-desktop ros-dev-tools ros-lyrical-xacro ros-lyrical-urdf-tutorial
+sudo apt install ros-lyrical-desktop ros-dev-tools ros-lyrical-xacro ros-lyrical-rosbridge-server
 source /opt/ros/lyrical/setup.bash</pre
       >
       <h2>02 &nbsp; Prepare the workspace</h2>
       <p>
         Copy this project's <code>src</code> folder into
-        <code>~/linekart_ws</code>. Check that colcon finds the
-        <code>linekart</code> package.
+        <code>~/robo_ws</code>. Check that colcon finds the
+        <code>robo_bot</code> package.
       </p>
       <pre>
-cd ~/linekart_ws
+cd ~/robo_ws
 colcon list --base-paths src</pre
       >
       <p>
@@ -379,90 +317,34 @@ source install/setup.bash</pre
       >
       <p>
         In each new terminal, source ROS 2 first, then source
-        <code>~/linekart_ws/install/setup.bash</code>.
+        <code>~/robo_ws/install/setup.bash</code>.
       </p>
-      <h2>04 &nbsp; Inspect LineCart in RViz</h2>
-      <p>
-        The model lives in the source tree. Use the Xacro path directly to
-        launch RViz and the joint state publisher.
-      </p>
-      <pre>
-export PATH="/opt/ros/lyrical/bin:$PATH"
-ros2 launch urdf_tutorial display.launch.py model:="$HOME/linekart_ws/src/linekart/urdf/linekart.urdf.xacro"</pre
-      >
-      <p>
-        Look for the chassis, both wheels and the front caster assembly. The
-        <a href="#simulation">MuJoCo demo</a> runs separately in this browser.
-      </p>
-      <h2>05 &nbsp; Connect the fleet dashboard</h2>
-      <p>
-        Rebuild the workspace after updating the controller. Install
-        <code>ros-lyrical-rosbridge-suite</code> and the Gazebo integration if needed.
-        Source the workspace and launch the fleet and bridge together.
-      </p>
-      <pre>ros2 launch linekart bringup.launch.py</pre>
-      <p>
-        Open the <a href="#dashboard">dashboard</a> on the same trusted network.
-        It connects automatically to <code>ws://rusky.local:9090</code> or
-        the last saved bridge and retries a lost connection. Disconnect or
-        choose Local demo to stop retries. Reconnecting leaves manual control off.
-        Allow local network access if prompted. If the name doesn’t resolve,
-        try the ROS host’s LAN IP. If HTTPS blocks the connection, use the
-        local dashboard or a TLS-enabled <code>wss://</code> bridge.
-        Keep the bridge off the public internet.
-      </p>
-      <p>
-        The map loads the world passed to Gazebo when the fleet starts.
-        If available, the sensor map overlays the world.
-        If your bridge has no world publisher, choose the matching world
-        above the map or open a local SDF file. This changes only the display.
-        Route planning needs a matching lane graph.
-      </p>
-      <p>
-        Drag to pan, scroll or pinch to zoom, and select a robot to follow it.
-        Fit map shows the entire factory. Expanding the map releases manual
-        control. Use the layers menu to show trails and other robots’ routes.
-      </p>
-      <p>
-        For autonomous travel, select a robot, tap the factory map or choose a
-        station, then check the route and press Send. Map points snap to the
-        factory lanes. Use Cancel route to stop the task. An active goal can
-        continue after you disconnect, and automatic dispatch can start another
-        task on arrival. With manual control off, Return home sends the
-        selected robot to its configured charging dock and pauses automatic
-        dispatch until the next task.
-      </p>
-      <p>
-        Set linear and angular speeds with the sliders, number fields or ±
-        buttons. Both controls accept 0 to 5, in m/s and rad/s respectively.
-        Select a robot and enable manual control to cancel its route. Hold a
-        direction to drive and release to request zero velocity. Stop cancels
-        manual control. Use an independent stop mechanism for physical robots.
-      </p>
-      <p>
-        Failsafes simulates events on the selected robot. Emergency stop,
-        collision and battery depletion cancel its route and manual session.
-        Clear faults releases these simulated stops. To move again, issue
-        a new goal or enable manual control.
-      </p>
+      <h2>04 &nbsp; Inspect Robo in RViz or Gazebo</h2>
+      <pre>ros2 launch robo_bot bringup.launch.py rviz:=true</pre>
+      <p>Start the furnished room simulation in Gazebo.</p>
+      <pre>ros2 launch robo_bot bringup.launch.py sim:=true</pre>
+      <h2>05 &nbsp; Connect the dashboard</h2>
+      <p>With Gazebo running, start the local web control relay in another terminal.</p>
+      <pre>ros2 launch robo_bot web_control.launch.py</pre>
+      <p>Open <a href="#dashboard">Dashboard</a> and connect to <code>ws://127.0.0.1:9090</code>.
+        Enter the robot namespace if the simulation uses one. Enable drive, hold a direction and release to stop.
+        The plate travels from 0 to 45 mm. The LiDAR view is robot-relative.</p>
+      <p>The <a href="#simulation">browser simulation</a> uses MuJoCo with simplified collision geometry on an empty floor.</p>
     </article>
     <article id="about" hidden>
       <div class="eyebrow">About the creator</div>
       <h1>Hitesh<span>.</span></h1>
-      <p>Creator and maintainer of LineCart.</p>
+      <p>Creator and maintainer of Robo.</p>
       <section class="card notes">
         <h2><i data-lucide="box"></i>My project</h2>
         <p>
-          I’m building a ROS 2 workspace for a line-following robot. LineCart
-          has two independently driven wheels and a front ball caster. This
-          explorer brings the robot description and a physics demo together so
-          you can take the assembly apart and see how it moves.
+          I’m building a ROS 2 workspace for a compact differential-drive robot
+          with a lifting top plate, YDLIDAR X2, stereo cameras and a downward-facing IR module.
+          The explorer uses the same CAD meshes and joint transforms as the ROS package.
         </p>
-        <p>
-          I maintain the <code>linekart</code> package for ROS 2 Lyrical.
-        </p>
+        <p>I maintain the <code>robo_bot</code> package for ROS 2 Lyrical.</p>
         <a href="#home" class="link"
-          >Explore LineCart <i data-lucide="arrow-up-right"></i
+          >Explore Robo <i data-lucide="arrow-up-right"></i
         ></a>
       </section>
     </article>
@@ -471,23 +353,18 @@ ros2 launch urdf_tutorial display.launch.py model:="$HOME/linekart_ws/src/lineka
         <i data-lucide="x"></i>
       </button>
       <div class="eyebrow">Workspace overview</div>
-      <h2>linekart_ws</h2>
+      <h2>robo_ws</h2>
       <p>
-        LineCart is a ROS 2 Lyrical project for a compact line-following robot.
-        Different speeds at the left and right wheels turn the chassis. A front
-        caster supports the other end.
+        Robo is a compact ROS 2 Lyrical mobile robot with two driven wheels,
+        front and rear ball casters and a lifting top plate.
       </p>
-      <h3>linekart</h3>
+      <h3>robo_bot</h3>
       <p>
-        The viewer uses the visual shapes, colors and joint transforms from
-        <code>urdf/linekart.urdf.xacro</code>. When the development server is
-        running, saving this file updates the model in your browser.
+        The viewer expands <code>urdf/robo.urdf.xacro</code> and loads its CAD meshes.
+        Changes to the robot source are reflected by the development server.
       </p>
       <h3>Launch files</h3>
-      <p>
-        The <code>linekart</code> package includes launch files for RViz,
-        the robot demo and Gazebo.
-      </p>
+      <p>The package includes RViz, Gazebo room simulation, a teach pendant and web control.</p>
       <a href="#documentation" class="link"
         >Open setup guide <i data-lucide="arrow-up-right"></i
       ></a>

@@ -189,25 +189,19 @@ document.addEventListener('keydown', (e) => {
 })
 
 let physics, loading, dashboard
-let previewWorld
-$('#world').addEventListener('change', e => { previewWorld = e.target.value })
 async function navigate() {
   const route = ['documentation', 'about', 'simulation', 'dashboard'].includes(location.hash.slice(1))
     ? location.hash.slice(1)
     : 'home'
   const sim = route === 'simulation'
   const reading = ['documentation', 'about'].includes(route)
-  const fleet = route === 'dashboard'
-  $('#dashboard').hidden = !fleet
-  $('.system span').hidden = fleet
-  if (fleet) dashboard ??= createDashboard()
-  if (fleet && previewWorld) {
-    dashboard.previewWorld(previewWorld)
-    previewWorld = null
-  }
-  dashboard?.setVisible(fleet)
+  const dashboardRoute = route === 'dashboard'
+  $('#dashboard').hidden = !dashboardRoute
+  $('.system span').hidden = dashboardRoute
+  if (dashboardRoute) dashboard ??= createDashboard()
+  dashboard?.setVisible(dashboardRoute)
   document.body.classList.toggle('sim', sim)
-  document.body.classList.toggle('reading', reading || fleet)
+  document.body.classList.toggle('reading', reading || dashboardRoute)
   for (const a of document.querySelectorAll('nav a')) {
     if (a.hash === '#' + route) a.setAttribute('aria-current', 'page')
     else a.removeAttribute('aria-current')
@@ -215,7 +209,7 @@ async function navigate() {
   for (const article of document.querySelectorAll('article')) article.hidden = article.id !== route
   window.scrollTo(0, 0)
   physics?.pause()
-  if (reading || fleet) return
+  if (reading || dashboardRoute) return
   if (!viewer) {
     try {
       viewer = createViewer(select)
