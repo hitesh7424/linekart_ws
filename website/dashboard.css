@@ -118,3 +118,50 @@
 
 #robot-namespace { width: 115px; }
 #scan-map { max-height: 500px; }
+
+#account-gate {
+  min-height: min(660px, 75vh);
+  display: grid;
+  place-items: center;
+  padding: 30px 0;
+}
+.account-card {
+  display: grid;
+  justify-items: center;
+  gap: 18px;
+  width: min(100%, 420px);
+  padding: clamp(24px, 5vw, 44px);
+  text-align: center;
+  border: 1px solid var(--edge);
+  border-radius: 18px;
+  background: var(--solid);
+}
+#account-gate h1 { font-size: clamp(26px, 4vw, 36px); letter-spacing: -.04em; }
+#account-message { color: var(--sub); margin: 0; line-height: 1.55; }
+#account-sign-in {
+  width: 100%;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 12px;
+  min-height: 48px;
+  padding: 12px;
+  background: #fff;
+  color: #202124;
+  border-radius: 8px;
+  font-weight: 600;
+}
+.google-sign-in span { font-size: 20px; color: #4285f4; font-weight: 700; }
+#account-sign-in:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+#account-retry { width: 100%; }
+#account-bar {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+#account-bar span { display: flex; align-items: center; gap: 8px; color: var(--sub); overflow-wrap: anywhere; }
+#account-email { font-size: 13px; }
+#account-bar svg { color: var(--accent); }

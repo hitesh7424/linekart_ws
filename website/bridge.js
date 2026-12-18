@@ -1,3 +1,5 @@
+import { usesRemoteAccess } from './remote-access.js'
+
 const $ = selector => document.querySelector(selector)
 const storageKey = 'robo.bridge'
 
@@ -5,8 +7,12 @@ export function createBridge(setMode, receive, subscribe) {
   const endpoint = $('#bridge-url')
   const retryButton = $('#cancel-retry')
   let socket, retry, hint, timeout, attempts = 0, enabled = true, visible = false
-  endpoint.value = 'ws://127.0.0.1:9090'
-  try { endpoint.value = localStorage.getItem(storageKey) || endpoint.value } catch { /* private browsing */ }
+  const remote = usesRemoteAccess()
+  endpoint.value = remote ? 'wss://bridge.hitesh.sbs' : 'ws://127.0.0.1:9090'
+  endpoint.readOnly = remote
+  if (!remote) {
+    try { endpoint.value = localStorage.getItem(storageKey) || endpoint.value } catch { /* private browsing */ }
+  }
 
   function clearTimers() {
     clearTimeout(hint)
@@ -68,7 +74,7 @@ export function createBridge(setMode, receive, subscribe) {
       if (socket !== ws) return
       clearTimers()
       attempts = 0
-      if (!url.search) {
+      if (!remote && !url.search) {
         try { localStorage.setItem(storageKey, endpoint.value) } catch { /* storage unavailable */ }
       }
       setMode('live', 'Bridge connected')

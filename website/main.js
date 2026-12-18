@@ -25,6 +25,7 @@ import {
   Check,
 } from 'lucide'
 import { createDashboard } from './dashboard.js'
+import { createRemoteAccess, usesRemoteAccess } from './remote-access.js'
 import { parts, source } from './model.js'
 import { createViewer } from './viewer.js'
 
@@ -188,7 +189,7 @@ document.addEventListener('keydown', (e) => {
   }
 })
 
-let physics, loading, dashboard
+let physics, loading, dashboard, remoteAccess
 async function navigate() {
   const route = ['documentation', 'about', 'simulation', 'dashboard'].includes(location.hash.slice(1))
     ? location.hash.slice(1)
@@ -198,8 +199,19 @@ async function navigate() {
   const dashboardRoute = route === 'dashboard'
   $('#dashboard').hidden = !dashboardRoute
   $('.system span').hidden = dashboardRoute
-  if (dashboardRoute) dashboard ??= createDashboard()
-  dashboard?.setVisible(dashboardRoute)
+  if (usesRemoteAccess()) {
+    if (dashboardRoute && !remoteAccess) {
+      $('#account-bar').hidden = false
+      remoteAccess = createRemoteAccess(enabled => {
+        if (enabled) dashboard ??= createDashboard()
+        dashboard?.setVisible(enabled)
+      })
+    }
+    remoteAccess?.setVisible(dashboardRoute)
+  } else {
+    if (dashboardRoute) dashboard ??= createDashboard()
+    dashboard?.setVisible(dashboardRoute)
+  }
   document.body.classList.toggle('sim', sim)
   document.body.classList.toggle('reading', reading || dashboardRoute)
   for (const a of document.querySelectorAll('nav a')) {

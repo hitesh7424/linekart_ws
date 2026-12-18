@@ -197,75 +197,93 @@
     </footer>
 
     <div id="dashboard" role="main" hidden>
-      <div class="dash-top">
-        <h1>Robo control</h1>
-        <form id="bridge-form">
-          <label for="bridge-url">ROS 2 bridge</label>
-          <input id="bridge-url" type="url" required spellcheck="false" autocomplete="off" />
-          <label for="robot-namespace">Namespace</label>
-          <input id="robot-namespace" placeholder="Default" autocomplete="off" />
-          <button id="connect" class="primary">Connect</button>
-        </form>
-      </div>
-      <div class="bridge-status">
-        <i data-lucide="radio"></i><span id="bridge-status" role="status"></span>
-        <button id="cancel-retry" hidden>Cancel retry</button>
-      </div>
+      <section id="account-gate" hidden>
+        <div class="account-card">
+          <img src="./mark.svg" alt="" width="42" height="42" />
+          <h1>Sign in to Robo</h1>
+          <p id="account-message" role="status">Checking your session…</p>
+          <a id="account-sign-in" class="google-sign-in" href="https://bridge.hitesh.sbs/login" hidden>
+            <span aria-hidden="true">G</span> Sign in with Google
+          </a>
+          <button id="account-retry" hidden>Check session again</button>
+          <a class="link" href="#home">Back to robot explorer</a>
+        </div>
+      </section>
+      <div id="dashboard-content">
+        <div id="account-bar" hidden>
+          <span><i data-lucide="shield-alert"></i> <output id="account-email"></output></span>
+          <button id="account-sign-out">Sign out</button>
+        </div>
+        <div class="dash-top">
+          <h1>Robo control</h1>
+          <form id="bridge-form">
+            <label for="bridge-url">ROS 2 bridge</label>
+            <input id="bridge-url" type="url" required spellcheck="false" autocomplete="off" />
+            <label for="robot-namespace">Namespace</label>
+            <input id="robot-namespace" placeholder="Default" autocomplete="off" />
+            <button id="connect" class="primary">Connect</button>
+          </form>
+        </div>
+        <div class="bridge-status">
+          <i data-lucide="radio"></i><span id="bridge-status" role="status"></span>
+          <button id="cancel-retry" hidden>Cancel retry</button>
+        </div>
 
-      <div class="dash-grid">
-        <section class="robot-scene">
-          <div class="robot-heading">
-            <h2><i data-lucide="map"></i>Live LiDAR</h2>
-            <span id="map-feed">Waiting for robot</span>
-          </div>
-          <svg id="scan-map" viewBox="-4.1 -4.1 8.2 8.2" role="img" aria-label="Robot-relative LiDAR scan within four metres"></svg>
-          <div class="robot-legend">
-            <span><i class="robot-key"></i>Robo</span>
-            <span><i class="scan-key"></i>LiDAR returns · 4 m view</span>
-          </div>
-          <div class="robot-metrics">
-            <div><span>Speed</span><output id="linear">—</output></div>
-            <div><span>Turn rate</span><output id="angular">—</output></div>
-            <div><span>Top plate</span><output id="lift-height">—</output></div>
-            <div><span>Nearest obstacle</span><output id="lidar-distance">—</output></div>
-            <div><span>Floor distance (IR)</span><output id="ir-distance">—</output></div>
-            <div><span>Odometry X / Y</span><output id="pose">—</output></div>
-          </div>
-        </section>
-
-        <section class="robot-controls">
-          <h2><i data-lucide="gamepad-2"></i>Drive</h2>
-          <button id="manual" role="switch" aria-checked="false" disabled>Enable drive</button>
-          <div id="pad">
-            <button data-drive="forward" aria-label="Forward" disabled><i data-lucide="move-up"></i></button>
-            <button data-drive="left" aria-label="Turn left" disabled><i data-lucide="rotate-ccw"></i></button>
-            <button data-drive="right" aria-label="Turn right" disabled><i data-lucide="rotate-cw"></i></button>
-            <button data-drive="back" aria-label="Reverse" disabled><i data-lucide="move-down"></i></button>
-            <button id="stop" disabled><i data-lucide="circle-stop"></i>Stop</button>
-          </div>
-          <p id="drive-hint">Hold a direction, WASD, or an arrow key. Release to stop.</p>
-          <div class="speed-setting">
-            <label for="velocity">Drive speed <output id="velocity-value">0.25 m/s</output></label>
-            <input id="velocity" type="range" min="0.05" max="0.33" step="0.01" value="0.25" />
-          </div>
-          <div class="speed-setting">
-            <label for="rotation">Turn speed <output id="rotation-value">0.35 rad/s</output></label>
-            <input id="rotation" type="range" min="0.05" max="2" step="0.05" value="0.35" />
-          </div>
-          <div class="lift-controls">
-            <h2><i data-lucide="layers"></i>Top plate</h2>
-            <div>
-              <button id="raise-plate" class="primary" disabled>Raise plate</button>
-              <button id="lower-plate" disabled>Lower plate</button>
+        <div class="dash-grid">
+          <section class="robot-scene">
+            <div class="robot-heading">
+              <h2><i data-lucide="map"></i>Live LiDAR</h2>
+              <span id="map-feed">Waiting for robot</span>
             </div>
-            <p id="lift-status" role="status">Stop driving before moving the lift.</p>
-          </div>
-        </section>
-      </div>
+            <svg id="scan-map" viewBox="-4.1 -4.1 8.2 8.2" role="img" aria-label="Robot-relative LiDAR scan within four metres"></svg>
+            <div class="robot-legend">
+              <span><i class="robot-key"></i>Robo</span>
+              <span><i class="scan-key"></i>LiDAR returns · 4 m view</span>
+            </div>
+            <div class="robot-metrics">
+              <div><span>Speed</span><output id="linear">—</output></div>
+              <div><span>Turn rate</span><output id="angular">—</output></div>
+              <div><span>Top plate</span><output id="lift-height">—</output></div>
+              <div><span>Nearest obstacle</span><output id="lidar-distance">—</output></div>
+              <div><span>Floor distance (IR)</span><output id="ir-distance">—</output></div>
+              <div><span>Odometry X / Y</span><output id="pose">—</output></div>
+            </div>
+          </section>
 
-      <div class="drive-footer">
-        <span>ROS 2 · Gazebo</span>
-        <a href="#documentation" class="link">Setup guide <i data-lucide="arrow-up-right"></i></a>
+          <section class="robot-controls">
+            <h2><i data-lucide="gamepad-2"></i>Drive</h2>
+            <button id="manual" role="switch" aria-checked="false" disabled>Enable drive</button>
+            <div id="pad">
+              <button data-drive="forward" aria-label="Forward" disabled><i data-lucide="move-up"></i></button>
+              <button data-drive="left" aria-label="Turn left" disabled><i data-lucide="rotate-ccw"></i></button>
+              <button data-drive="right" aria-label="Turn right" disabled><i data-lucide="rotate-cw"></i></button>
+              <button data-drive="back" aria-label="Reverse" disabled><i data-lucide="move-down"></i></button>
+              <button id="stop" disabled><i data-lucide="circle-stop"></i>Stop</button>
+            </div>
+            <p id="drive-hint">Hold a direction, WASD, or an arrow key. Release to stop.</p>
+            <div class="speed-setting">
+              <label for="velocity">Drive speed <output id="velocity-value">0.25 m/s</output></label>
+              <input id="velocity" type="range" min="0.05" max="0.33" step="0.01" value="0.25" />
+            </div>
+            <div class="speed-setting">
+              <label for="rotation">Turn speed <output id="rotation-value">0.35 rad/s</output></label>
+              <input id="rotation" type="range" min="0.05" max="2" step="0.05" value="0.35" />
+            </div>
+            <div class="lift-controls">
+              <h2><i data-lucide="layers"></i>Top plate</h2>
+              <div>
+                <button id="raise-plate" class="primary" disabled>Raise plate</button>
+                <button id="lower-plate" disabled>Lower plate</button>
+              </div>
+              <p id="lift-status" role="status">Stop driving before moving the lift.</p>
+            </div>
+          </section>
+        </div>
+
+        <div class="drive-footer">
+          <span>ROS 2 · Gazebo</span>
+          <a href="#documentation" class="link">Setup guide <i data-lucide="arrow-up-right"></i></a>
+        </div>
       </div>
     </div>
 

@@ -41,6 +41,29 @@ The dashboard shows robot-relative LiDAR returns, minimum LiDAR and IR range, od
 
 The web bridge is localhost-only and exposes the relay command topics and telemetry. Use it with the Gazebo simulation.
 
+## Remote dashboard over Cloudflare Tunnel
+
+On the Robo simulation laptop, run the combined simulation and web-control launch:
+
+```bash
+cd ~/robo_ws
+source /opt/ros/lyrical/setup.bash
+source install/setup.bash
+ros2 launch robo_bot bringup.launch.py sim:=true web_control:=true
+```
+
+The local user service `robo-bridge-tunnel.service` forwards `bridge.hitesh.sbs` to the loopback ROS WebSocket server at port 9090. Cloudflare Access checks the signed application token before the tunnel forwards traffic. The tunnel configuration and credentials live under `~/.cloudflared/` and should stay on the ROS host.
+
+```bash
+systemctl --user status robo-bridge-tunnel.service
+systemctl --user start robo-bridge-tunnel.service
+systemctl --user stop robo-bridge-tunnel.service
+```
+
+On an authorized device, first visit [bridge.hitesh.sbs](https://bridge.hitesh.sbs/) to authenticate with Cloudflare Access. Then open [Robo Dashboard](https://robo.hitesh.sbs/#dashboard) in the same browser, enter `wss://bridge.hitesh.sbs` in the ROS bridge field and connect. The bridge is a WebSocket endpoint, so the initial HTTPS navigation may display a WebSocket upgrade message following authentication.
+
+The Robo laptop, simulation, relay and tunnel service must be running to receive telemetry and drive commands.
+
 ## Verification
 
 Run `npm test` after building, or `npm test -- --dev` to exercise the development server and portable build. Tests use mocked ROS WebSocket messages. Set `CHROME_PATH` if Chrome is installed somewhere other than `/usr/bin/google-chrome`.

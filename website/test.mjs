@@ -1,4 +1,4 @@
-import { verifyDashboard } from './test-dashboard.mjs'
+import { verifyDashboard, verifyRemoteAccess } from './test-dashboard.mjs'
 import assert from 'node:assert/strict'
 import { chromium } from 'playwright-core'
 import { preview, createServer } from 'vite'
@@ -13,7 +13,7 @@ let server
 const expectedLinks = [
   'chassis_link', 'left_wheel_link', 'right_wheel_link', 'front_caster_link',
   'rear_caster_link', 'top_plate_link', 'lidar_link', 'camera_link',
-  'ir_mount_link', 'ir_sensor_link', 'ir_light_link',
+  'ir_mount_link', 'ir_sensor_link', 'ir_light_link', 'imu_link',
 ]
 try {
   const errors = []
@@ -30,7 +30,8 @@ try {
     if (dev) await server.listen()
   }
   const site = hosted || server.resolvedUrls.local[0]
-  await verifyDashboard(browser, site)
+  if (!hosted) await verifyDashboard(browser, site)
+  if (!hosted) await verifyRemoteAccess(browser)
 
   async function verifyModel() {
     await page.waitForSelector('#parts button:last-child img[src]')

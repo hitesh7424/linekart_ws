@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { setTimeout as delay } from 'node:timers/promises'
+import { resolve } from 'node:path'
 
 const bridgeUrl = 'ws://127.0.0.1:9090'
 
@@ -98,5 +99,69 @@ export async function verifyDashboard(browser, site) {
   } finally {
     clearInterval(timer)
     await page.close()
+  }
+}
+
+// Mimic a Cloudflare Access session without using a real account or robot.
+export async function verifyRemoteAccess(browser) {
+  const origin = 'https://robo.hitesh.sbs'
+  const bridge = 'https://bridge.hitesh.sbs'
+  const context = await browser.newContext({ viewport: { width: 390, height: 844 } })
+  const page = await context.newPage()
+  const errors = []
+  let signedIn = false, connections = 0
+  page.on('pageerror', error => errors.push(error.message))
+  try {
+    await context.route(origin + '/**', async route => {
+      const { pathname } = new URL(route.request().url())
+      const file = pathname === '/' ? 'index.html' : pathname.slice(1)
+      await route.fulfill({ path: resolve('dist', file) })
+    })
+    await context.route(bridge + '/session', route => route.fulfill({
+      status: signedIn ? 200 : 401,
+      contentType: 'application/json',
+      headers: {
+        'Access-Control-Allow-Origin': origin,
+        'Access-Control-Allow-Credentials': 'true',
+      },
+      body: JSON.stringify(signedIn ? { email: 'owner@example.com' } : {}),
+    }))
+    await context.route(bridge + '/login', async route => {
+      signedIn = true
+      // A document navigation keeps Playwright's mocked site routing active.
+      await route.fulfill({
+        contentType: 'text/html',
+        body: `<script>location.replace(${JSON.stringify(origin + '/#dashboard')})</script>`,
+      })
+    })
+    await context.route(bridge + '/cdn-cgi/access/logout', async route => {
+      signedIn = false
+      await route.fulfill({ status: 200, contentType: 'text/html', body: 'Signed out' })
+    })
+    await page.routeWebSocket('wss://bridge.hitesh.sbs/', () => { connections++ })
+
+    await page.goto(origin + '/')
+    await page.waitForSelector('#parts img[src]')
+    assert.equal(connections, 0)
+    await page.click('nav a[href="#dashboard"]')
+    await page.waitForSelector('#account-sign-in:visible')
+    assert.ok(await page.locator('#dashboard-content').isHidden())
+    assert.equal(connections, 0)
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 390)
+    await page.locator('#account-sign-in').click()
+    await page.waitForSelector('#account-email:visible')
+    await until(() => connections === 1)
+    assert.equal(await page.locator('#account-email').textContent(), 'owner@example.com')
+    assert.equal(await page.locator('#bridge-url').inputValue(), 'wss://bridge.hitesh.sbs')
+    assert.ok(await page.locator('#account-gate').isHidden())
+    const popup = page.waitForEvent('popup')
+    await page.locator('#account-sign-out').click()
+    await (await popup).close()
+    await page.waitForSelector('#account-sign-in:visible')
+    assert.ok(await page.locator('#dashboard-content').isHidden())
+    assert.deepEqual(errors, [])
+    console.log('Passed: public explorer, protected remote sign-in, account identity, default secure bridge and sign-out')
+  } finally {
+    await context.close()
   }
 }
