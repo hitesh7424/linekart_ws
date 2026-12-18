@@ -14,7 +14,7 @@ Technical documentation for the **Robo** ROS 2 Lyrical autonomous mobile robot w
 | [Docking](DOCKING.md) | ArUco perception (`robo_diff_perception`), 8-step docking sequence (`robo_diff_docking`), and station registry |
 | [Validation](VALIDATION.md) | Automated integration/Playwright test results and recorded headless Gazebo metrics |
 | [Troubleshooting](TROUBLESHOOTING.md) | Common build, Gazebo, TF, Nav2, docking, and web bridge issues |
-| [Roadmap](ROADMAP.md) | Planned robot platforms (`robo_mecc`, `robo_arm`, `robo_drone`), line-following, and hardware integration |
+| [Roadmap](ROADMAP.md) | Planned robot platforms (`robo_mecc`, `robo_mani`, `robo_dron`), line-following, and hardware integration |
 
 ## Additional References
 

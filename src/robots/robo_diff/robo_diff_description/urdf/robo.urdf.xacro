@@ -1,5 +1,5 @@
 <?xml version="1.0"?>
-<!-- Modular robot description assembled from SolidCraft (robo_diff; extensible to robo_mecc / robo_arm); units: m, kg, rad -->
+<!-- Modular robot description assembled from SolidCraft (robo_diff; extensible to robo_mecc / robo_mani); units: m, kg, rad -->
 <robot xmlns:xacro="http://www.ros.org/wiki/xacro" name="robo_diff">
   <xacro:arg name="robot_namespace" default=""/>
   <xacro:arg name="robot_type" default="robo_diff"/>

@@ -1,5 +1,5 @@
 # Default module/attachment configuration for robo_diff in robo_diff_description.
-# Future robot types: robo_diff | robo_mecc | robo_arm
+# Future robot types: robo_diff | robo_mecc | robo_mani
 robot_name: robo_diff
 robot_type: robo_diff
 attachments:

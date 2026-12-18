@@ -20,8 +20,8 @@ robo_ws/
 │       │   ├── robo_diff_navigation/    # Nav2 stack + nav_safety_bridge
 │       │   └── robo_diff_docking/       # Autonomous ArUco-guided docking & undocking
 │       ├── robo_mecc/                   # Future mecanum-drive robot packages
-│       ├── robo_arm/                    # Future robotic arm packages
-│       └── robo_drone/                  # Future aerial/drone robot packages
+│       ├── robo_mani/                    # Future robotic arm packages
+│       └── robo_dron/                  # Future aerial/drone robot packages
 ├── website/                # Robot Explorer, MuJoCo browser sim, live ROS 2 dashboard + Nav2 map
 ├── docs/                   # Project technical documentation
 ├── README.md
