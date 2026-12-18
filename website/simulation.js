@@ -1,7 +1,7 @@
 import * as T from 'three'
 import loadMujoco from '@mujoco/mujoco'
 import { parts, driveGeometry, cameraSettings } from './model.js'
-import emptyWorld from '../src/robo_bot/worlds/empty.sdf?raw'
+import emptyWorld from '../src/robo_gazebo/worlds/empty.sdf?raw'
 
 const $ = selector => document.querySelector(selector)
 const wheels = ['left_wheel_link', 'right_wheel_link'].map(id => parts.find(p => p.id === id))

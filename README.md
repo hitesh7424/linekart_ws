@@ -296,6 +296,20 @@ See [commands.md](commands.md) for the three terminal commands to run the Robo G
 - Updated [drive_base.xacro](src/robo_bot/urdf/drive_base.xacro): narrowed drive wheel collision cylinders to `length="0.006"` (`radius="0.033"`), increased wheel contact grip (`mu1=10.0`, `mu2=10.0`, `kp=1000000.0`, `kd=100.0`), and gave casters `0.2 mm` clearance (`xyz="0.1035 0 -0.0188"`) so full robot weight rests on the drive wheels.
 - Verified in headless Gazebo (`bringup.launch.py sim:=true headless:=true stereo_depth:=false`) during a `2.5 s` `0.8 rad/s` rotation: `odom` vs `imu` yaw error dropped from `+15.51°` (`18.7%`) to `-2.61°` (`2.4%`: `odom_dyaw=105.52°`, `imu_dyaw=108.12°`).
 
+### Split `robo_bot` into multi-package structure
+
+- Replaced monolithic `src/robo_bot` with 4 ROS 2 packages:
+  - [src/robo_description](src/robo_description): `urdf/` (`robo.urdf.xacro`, `drive_base.xacro`, `actuator.xacro`, `actuators/`, `sensors.xacro`, `sensors/`), `meshes/`, `rviz/robo.rviz`, and `launch/display.launch.py`.
+  - [src/robo_gazebo](src/robo_gazebo): `config/gazebo_gui.config`, `models/room_model_v1/`, `worlds/` (`empty.sdf`, `room.sdf`), and `launch/gazebo.launch.py`.
+  - [src/robo_control](src/robo_control): `scripts/` (`teach_pendant.py`, `stereo_depth.py`, `web_control.py`) and `launch/web_control.launch.py`.
+  - [src/robo_bringup](src/robo_bringup): `launch/bringup.launch.py` composing `robo_description`, `robo_gazebo`, and `robo_control`.
+- Updated [commands.md](commands.md), [website/model.js](website/model.js), [website/simulation.js](website/simulation.js), and [website/description.mjs](website/description.mjs) to point to the split package paths.
+- Run with:
+  - Build: `colcon build --packages-select robo_description robo_gazebo robo_control robo_bringup`
+  - Combined bringup: `ros2 launch robo_bringup bringup.launch.py sim:=true rviz:=true teach_pendant:=true web_control:=true`
+  - Individual: `ros2 launch robo_description display.launch.py`, `ros2 launch robo_gazebo gazebo.launch.py`, `ros2 launch robo_control web_control.launch.py`
+- Verified `colcon build --packages-select robo_description robo_gazebo robo_control robo_bringup` (`4 packages finished [9.16s]`), `xacro` -> `gz sdf -p` (`URDF -> SDF conversion valid`), `ros2 pkg executables robo_control`, and `--show-args` on all 4 launch files. Live Gazebo run after the package split is unverified.
+
 ### Configured YDLIDAR X2 & Waveshare 32695 AR0144 stereo camera in `robo_bot`
 
 - Updated [sensors.xacro](src/robo_bot/urdf/sensors.xacro):
@@ -409,6 +423,20 @@ See [commands.md](commands.md) for the three terminal commands to run the Robo G
 - Updated [drive_base.xacro](src/robo_bot/urdf/drive_base.xacro): narrowed drive wheel collision cylinders to `length="0.006"` (`radius="0.033"`), increased wheel contact grip (`mu1=10.0`, `mu2=10.0`, `kp=1000000.0`, `kd=100.0`), and gave casters `0.2 mm` clearance (`xyz="0.1035 0 -0.0188"`) so full robot weight rests on the drive wheels.
 - Verified in headless Gazebo (`bringup.launch.py sim:=true headless:=true stereo_depth:=false`) during a `2.5 s` `0.8 rad/s` rotation: `odom` vs `imu` yaw error dropped from `+15.51°` (`18.7%`) to `-2.61°` (`2.4%`: `odom_dyaw=105.52°`, `imu_dyaw=108.12°`).
 
+### Split `robo_bot` into multi-package structure
+
+- Replaced monolithic `src/robo_bot` with 4 ROS 2 packages:
+  - [src/robo_description](src/robo_description): `urdf/` (`robo.urdf.xacro`, `drive_base.xacro`, `actuator.xacro`, `actuators/`, `sensors.xacro`, `sensors/`), `meshes/`, `rviz/robo.rviz`, and `launch/display.launch.py`.
+  - [src/robo_gazebo](src/robo_gazebo): `config/gazebo_gui.config`, `models/room_model_v1/`, `worlds/` (`empty.sdf`, `room.sdf`), and `launch/gazebo.launch.py`.
+  - [src/robo_control](src/robo_control): `scripts/` (`teach_pendant.py`, `stereo_depth.py`, `web_control.py`) and `launch/web_control.launch.py`.
+  - [src/robo_bringup](src/robo_bringup): `launch/bringup.launch.py` composing `robo_description`, `robo_gazebo`, and `robo_control`.
+- Updated [commands.md](commands.md), [website/model.js](website/model.js), [website/simulation.js](website/simulation.js), and [website/description.mjs](website/description.mjs) to point to the split package paths.
+- Run with:
+  - Build: `colcon build --packages-select robo_description robo_gazebo robo_control robo_bringup`
+  - Combined bringup: `ros2 launch robo_bringup bringup.launch.py sim:=true rviz:=true teach_pendant:=true web_control:=true`
+  - Individual: `ros2 launch robo_description display.launch.py`, `ros2 launch robo_gazebo gazebo.launch.py`, `ros2 launch robo_control web_control.launch.py`
+- Verified `colcon build --packages-select robo_description robo_gazebo robo_control robo_bringup` (`4 packages finished [9.16s]`), `xacro` -> `gz sdf -p` (`URDF -> SDF conversion valid`), `ros2 pkg executables robo_control`, and `--show-args` on all 4 launch files. Live Gazebo run after the package split is unverified.
+
 ### Website migration to Robo
 
 - Replaced the previous robot website model and factory dashboard with the current `robo_bot` platform. The [description plugin](website/description.mjs) expands the source Xacro, and the [model viewer](website/model.js) loads the original STL meshes, material colors, link transforms and component metadata. Xacro includes use relative paths for ROS-independent static builds.
@@ -422,6 +450,12 @@ See [commands.md](commands.md) for the three terminal commands to run the Robo G
 - Restored the two optional Rolldown WASM dependencies (`@emnapi/core` and `@emnapi/runtime`, both `2.0.0-beta.2`) in [website/package-lock.json](website/package-lock.json), resolving Vercel's `npm ci` lockfile validation error.
 - Updated [.vercelignore](.vercelignore) to include the Robo Xacro, STL meshes and empty simulation world. [build-vercel.sh](website/build-vercel.sh) clears inherited Python paths so its Xacro installation is isolated.
 - Verified a clean `npm ci --include=dev --no-audit --no-fund` and `npm run build:vercel` in a temporary source tree filtered by the deployment ignore rules. All required model files were present and Vite produced the static `dist/` output. GitHub reported the Vercel deployment for commit `0daeb14` as successful (Deployment has completed).
+
+### Authenticated remote Robo dashboard
+
+- Connected `robo.hitesh.sbs` to the Vercel site and `bridge.hitesh.sbs` to the named Cloudflare Tunnel `robo-bridge`. Configured the laptop's local `~/.cloudflared/robo-bridge.yml` to require the Cloudflare Access application token before forwarding to the ROS bridge at `127.0.0.1:9090`. The enabled user service `robo-bridge-tunnel.service` keeps the connector running while the user session is active.
+- See [website/README.md#remote-dashboard-over-cloudflare-tunnel](website/README.md#remote-dashboard-over-cloudflare-tunnel) for authentication, connection and service commands. Launch Gazebo and the relay with `ros2 launch robo_bot bringup.launch.py sim:=true web_control:=true`. Tunnel certificates and credentials remain local to the laptop.
+- Verified the public DNS records, the Vercel site HTTPS response (200), successful Cloudflare tunnel configuration validation, four active connector connections, anonymous WebSocket redirect to the correct Access application (302), and the local ROS WebSocket handshake with live odometry and `/web/ready=true`. The laptop’s upstream Wi-Fi DNS cached stale records; temporarily selected Cloudflare public DNS with `resolvectl dns wlp62s0 1.1.1.1 1.0.0.1` and verified normal HTTPS requests returned 200 for Robo and 302 for the Access-protected bridge. The change is runtime-only and can be reverted with `resolvectl revert wlp62s0`. Authenticated remote browser telemetry and drive remain to be verified.
 
 ## Current scope
 

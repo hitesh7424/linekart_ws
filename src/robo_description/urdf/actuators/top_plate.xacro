@@ -10,7 +10,7 @@
       </inertial>
       <visual>
         <origin xyz="0 0 -0.045" rpy="0 0 0"/>
-        <geometry><mesh filename="package://robo_bot/meshes/robo_urdf-top_plate_link.stl"/></geometry>
+        <geometry><mesh filename="package://robo_description/meshes/robo_urdf-top_plate_link.stl"/></geometry>
         <material name="top_plate_silver">
           <color rgba="0.7686274647712708 0.7882353067398071 0.8156862854957581 1.0"/>
         </material>

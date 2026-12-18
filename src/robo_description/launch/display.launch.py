@@ -10,7 +10,7 @@ from launch_ros.parameter_descriptions import ParameterValue
 
 
 def generate_launch_description():
-    pkg_share = Path(get_package_share_directory('robo_bot'))
+    pkg_share = Path(get_package_share_directory('robo_description'))
     urdf_path = str(pkg_share / 'urdf' / 'robo.urdf.xacro')
     rviz_path = str(pkg_share / 'rviz' / 'robo.rviz')
 

@@ -13,15 +13,16 @@ from launch_ros.parameter_descriptions import ParameterValue
 
 
 def generate_launch_description():
-    pkg_share = Path(get_package_share_directory('robo_bot'))
+    pkg_share = Path(get_package_share_directory('robo_gazebo'))
+    desc_share = Path(get_package_share_directory('robo_description'))
     for variable in ('GZ_SIM_RESOURCE_PATH', 'SDF_PATH'):
         paths = os.environ.get(variable, '').split(os.pathsep)
-        for entry in (str(pkg_share / 'models'), str(pkg_share.parent)):
+        for entry in (str(pkg_share / 'models'), str(pkg_share.parent), str(desc_share.parent)):
             if entry not in paths:
                 paths.insert(0, entry)
         os.environ[variable] = os.pathsep.join(filter(None, paths))
 
-    urdf_path = str(pkg_share / 'urdf' / 'robo.urdf.xacro')
+    urdf_path = str(desc_share / 'urdf' / 'robo.urdf.xacro')
 
     def launch_setup(context):
         actions = []
@@ -99,7 +100,7 @@ def generate_launch_description():
                 output='screen',
             ),
             Node(
-                package='robo_bot',
+                package='robo_control',
                 executable='stereo_depth.py',
                 namespace=ns,
                 parameters=[{'robot_namespace': ns, 'use_sim_time': True}],
@@ -107,7 +108,7 @@ def generate_launch_description():
                 output='screen',
             ),
             Node(
-                package='robo_bot',
+                package='robo_control',
                 executable='teach_pendant.py',
                 namespace=ns,
                 parameters=[{'robot_namespace': ns}],

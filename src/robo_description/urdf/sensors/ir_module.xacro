@@ -10,14 +10,14 @@
       </inertial>
       <visual>
         <origin xyz="0 0 0" rpy="0 0 0"/>
-        <geometry><mesh filename="package://robo_bot/meshes/robo_urdf-ir_mount_link.stl"/></geometry>
+        <geometry><mesh filename="package://robo_description/meshes/robo_urdf-ir_mount_link.stl"/></geometry>
         <material name="mount_orange">
           <color rgba="0.8784313797950745 0.4274509847164154 0.12156862765550613 1.0"/>
         </material>
       </visual>
       <collision>
         <origin xyz="0 0 0" rpy="0 0 0"/>
-        <geometry><mesh filename="package://robo_bot/meshes/robo_urdf-ir_mount_link.stl"/></geometry>
+        <geometry><mesh filename="package://robo_description/meshes/robo_urdf-ir_mount_link.stl"/></geometry>
       </collision>
     </link>
 
@@ -36,14 +36,14 @@
       </inertial>
       <visual>
         <origin xyz="0 0 0" rpy="0 0 0"/>
-        <geometry><mesh filename="package://robo_bot/meshes/robo_urdf-ir_sensor_link.stl"/></geometry>
+        <geometry><mesh filename="package://robo_description/meshes/robo_urdf-ir_sensor_link.stl"/></geometry>
         <material name="ir_sensor_green">
           <color rgba="0.11764705926179886 0.5490196347236633 0.3529411852359772 1.0"/>
         </material>
       </visual>
       <collision>
         <origin xyz="0 0 0" rpy="0 0 0"/>
-        <geometry><mesh filename="package://robo_bot/meshes/robo_urdf-ir_sensor_link.stl"/></geometry>
+        <geometry><mesh filename="package://robo_description/meshes/robo_urdf-ir_sensor_link.stl"/></geometry>
       </collision>
     </link>
 
@@ -62,14 +62,14 @@
       </inertial>
       <visual>
         <origin xyz="0 0 0" rpy="0 0 0"/>
-        <geometry><mesh filename="package://robo_bot/meshes/robo_urdf-ir_light_link.stl"/></geometry>
+        <geometry><mesh filename="package://robo_description/meshes/robo_urdf-ir_light_link.stl"/></geometry>
         <material name="ir_light_red">
           <color rgba="0.7215686440467834 0.14509804546833038 0.16470588743686676 1.0"/>
         </material>
       </visual>
       <collision>
         <origin xyz="0 0 0" rpy="0 0 0"/>
-        <geometry><mesh filename="package://robo_bot/meshes/robo_urdf-ir_light_link.stl"/></geometry>
+        <geometry><mesh filename="package://robo_description/meshes/robo_urdf-ir_light_link.stl"/></geometry>
       </collision>
     </link>
 

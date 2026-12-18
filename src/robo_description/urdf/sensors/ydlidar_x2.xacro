@@ -10,14 +10,14 @@
       </inertial>
       <visual>
         <origin xyz="0 0 0" rpy="0 0 0"/>
-        <geometry><mesh filename="package://robo_bot/meshes/robo_urdf-lidar_link.stl"/></geometry>
+        <geometry><mesh filename="package://robo_description/meshes/robo_urdf-lidar_link.stl"/></geometry>
         <material name="lidar_blue">
           <color rgba="0.12156862765550613 0.37254902720451355 0.658823549747467 1.0"/>
         </material>
       </visual>
       <collision>
         <origin xyz="0 0 0" rpy="0 0 0"/>
-        <geometry><mesh filename="package://robo_bot/meshes/robo_urdf-lidar_link.stl"/></geometry>
+        <geometry><mesh filename="package://robo_description/meshes/robo_urdf-lidar_link.stl"/></geometry>
       </collision>
     </link>
 

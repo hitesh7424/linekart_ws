@@ -20,14 +20,14 @@
       </inertial>
       <visual>
         <origin xyz="0 0 0" rpy="0 0 0"/>
-        <geometry><mesh filename="package://robo_bot/meshes/robo_urdf-chassis_link.stl"/></geometry>
+        <geometry><mesh filename="package://robo_description/meshes/robo_urdf-chassis_link.stl"/></geometry>
         <material name="chassis_charcoal">
           <color rgba="0.22745098173618317 0.250980406999588 0.29019609093666077 1.0"/>
         </material>
       </visual>
       <collision>
         <origin xyz="0 0 0" rpy="0 0 0"/>
-        <geometry><mesh filename="package://robo_bot/meshes/robo_urdf-chassis_link.stl"/></geometry>
+        <geometry><mesh filename="package://robo_description/meshes/robo_urdf-chassis_link.stl"/></geometry>
       </collision>
     </link>
 
@@ -46,7 +46,7 @@
       </inertial>
       <visual>
         <origin xyz="0.003 6.5152783575474106e-6 -0.1035" rpy="1.5707963267948966 0 -1.5707963267948966"/>
-        <geometry><mesh filename="package://robo_bot/meshes/robo_urdf-left_wheel_link.stl"/></geometry>
+        <geometry><mesh filename="package://robo_description/meshes/robo_urdf-left_wheel_link.stl"/></geometry>
         <material name="wheel_black">
           <color rgba="0.102 0.110 0.118 1.0"/>
         </material>
@@ -74,7 +74,7 @@
       </inertial>
       <visual>
         <origin xyz="0.003 6.5152783575474106e-6 -0.1035" rpy="1.5707963267948966 0 -1.5707963267948966"/>
-        <geometry><mesh filename="package://robo_bot/meshes/robo_urdf-left_wheel_link.stl"/></geometry>
+        <geometry><mesh filename="package://robo_description/meshes/robo_urdf-left_wheel_link.stl"/></geometry>
         <material name="wheel_black">
           <color rgba="0.102 0.110 0.118 1.0"/>
         </material>
@@ -102,7 +102,7 @@
       </inertial>
       <visual>
         <origin xyz="0 0 0" rpy="0 0 0"/>
-        <geometry><mesh filename="package://robo_bot/meshes/robo_urdf-front_caster_link.stl"/></geometry>
+        <geometry><mesh filename="package://robo_description/meshes/robo_urdf-front_caster_link.stl"/></geometry>
         <material name="caster_steel">
           <color rgba="0.549 0.580 0.620 1.0"/>
         </material>
@@ -128,7 +128,7 @@
       </inertial>
       <visual>
         <origin xyz="0 0 0" rpy="0 0 0"/>
-        <geometry><mesh filename="package://robo_bot/meshes/robo_urdf-front_caster_link.stl"/></geometry>
+        <geometry><mesh filename="package://robo_description/meshes/robo_urdf-front_caster_link.stl"/></geometry>
         <material name="caster_steel">
           <color rgba="0.549 0.580 0.620 1.0"/>
         </material>

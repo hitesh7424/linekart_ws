@@ -10,10 +10,13 @@ from launch_ros.actions import Node
 
 
 def generate_launch_description():
-    pkg_share = Path(get_package_share_directory('robo_bot'))
-    gazebo_launch = str(pkg_share / 'launch' / 'gazebo.launch.py')
-    display_launch = str(pkg_share / 'launch' / 'display.launch.py')
-    web_control_launch = str(pkg_share / 'launch' / 'web_control.launch.py')
+    gz_share = Path(get_package_share_directory('robo_gazebo'))
+    desc_share = Path(get_package_share_directory('robo_description'))
+    ctrl_share = Path(get_package_share_directory('robo_control'))
+
+    gazebo_launch = str(gz_share / 'launch' / 'gazebo.launch.py')
+    display_launch = str(desc_share / 'launch' / 'display.launch.py')
+    web_control_launch = str(ctrl_share / 'launch' / 'web_control.launch.py')
 
     def launch_setup(context):
         actions = []
@@ -41,7 +44,7 @@ def generate_launch_description():
             ))
         elif teach_pendant:
             actions.append(Node(
-                package='robo_bot',
+                package='robo_control',
                 executable='teach_pendant.py',
                 namespace=ns,
                 parameters=[{'robot_namespace': ns}],
@@ -79,7 +82,7 @@ def generate_launch_description():
         DeclareLaunchArgument('web_control', default_value='false'),
         DeclareLaunchArgument('port', default_value='9090'),
         DeclareLaunchArgument('stereo_depth', default_value='true'),
-        DeclareLaunchArgument('world', default_value=str(pkg_share / 'worlds' / 'room.sdf')),
+        DeclareLaunchArgument('world', default_value=str(gz_share / 'worlds' / 'room.sdf')),
         DeclareLaunchArgument('start_gazebo', default_value='true'),
         DeclareLaunchArgument('robot_namespace', default_value=''),
         DeclareLaunchArgument('spawn_x', default_value='-1.5'),

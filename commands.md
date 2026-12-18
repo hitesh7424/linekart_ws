@@ -5,9 +5,9 @@
 ```bash
 cd ~/robo_ws
 source /opt/ros/lyrical/setup.bash
-colcon build --packages-select robo_bot
+colcon build --packages-select robo_description robo_gazebo robo_control robo_bringup
 source install/setup.bash
-ros2 launch robo_bot bringup.launch.py sim:=true
+ros2 launch robo_bringup bringup.launch.py sim:=true
 ```
 
 Append `headless:=true` to run without the Gazebo window or `teach_pendant:=true` to use the desktop pendant. Use one manual controller at a time.
@@ -18,7 +18,7 @@ Append `headless:=true` to run without the Gazebo window or `teach_pendant:=true
 cd ~/robo_ws
 source /opt/ros/lyrical/setup.bash
 source install/setup.bash
-ros2 launch robo_bot web_control.launch.py
+ros2 launch robo_control web_control.launch.py
 ```
 
 ## Terminal 3 · Website

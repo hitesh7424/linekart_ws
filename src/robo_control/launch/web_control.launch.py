@@ -15,7 +15,7 @@ def setup(context):
         '/web/ready', '/odom', '/joint_states', '/scan', '/ir_sensor/scan',
     )]
     return [
-        Node(package='robo_bot', executable='web_control.py', namespace=namespace),
+        Node(package='robo_control', executable='web_control.py', namespace=namespace),
         Node(package='rosbridge_server', executable='rosbridge_websocket',
              parameters=[{
                  'address': '127.0.0.1',

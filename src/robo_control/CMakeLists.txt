@@ -1,9 +1,9 @@
 cmake_minimum_required(VERSION 3.10)
-project(robo_bot)
+project(robo_control)
 
 find_package(ament_cmake REQUIRED)
 
-install(DIRECTORY config launch meshes models rviz urdf worlds
+install(DIRECTORY launch
   DESTINATION share/${PROJECT_NAME}
 )
 

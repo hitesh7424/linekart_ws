@@ -10,14 +10,14 @@
       </inertial>
       <visual>
         <origin xyz="0 0 0" rpy="0 0 0"/>
-        <geometry><mesh filename="package://robo_bot/meshes/robo_urdf-imu_link.stl"/></geometry>
+        <geometry><mesh filename="package://robo_description/meshes/robo_urdf-imu_link.stl"/></geometry>
         <material name="imu_purple">
           <color rgba="0.3529411852359772 0.24313725531101227 0.6196078658103943 1.0"/>
         </material>
       </visual>
       <collision>
         <origin xyz="0 0 0" rpy="0 0 0"/>
-        <geometry><mesh filename="package://robo_bot/meshes/robo_urdf-imu_link.stl"/></geometry>
+        <geometry><mesh filename="package://robo_description/meshes/robo_urdf-imu_link.stl"/></geometry>
       </collision>
     </link>
 
