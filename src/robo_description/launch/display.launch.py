@@ -1,3 +1,4 @@
+import tempfile
 from pathlib import Path
 
 from ament_index_python.packages import get_package_share_directory
@@ -7,6 +8,24 @@ from launch.conditions import IfCondition
 from launch.substitutions import Command, LaunchConfiguration
 from launch_ros.actions import Node
 from launch_ros.parameter_descriptions import ParameterValue
+
+
+def _namespaced_rviz_config(rviz_path: str, ns: str) -> str:
+    if not ns:
+        return rviz_path
+    text = Path(rviz_path).read_text(encoding='utf-8')
+    text = text.replace('Fixed Frame: odom', f'Fixed Frame: {ns}/odom')
+    for topic in (
+        '/robot_description',
+        '/camera/left/image_raw',
+        '/camera/depth/image_vis',
+        '/odom',
+        '/scan',
+    ):
+        text = text.replace(f'Value: {topic}', f'Value: /{ns}{topic}')
+    out_path = Path(tempfile.gettempdir()) / f'robo_{ns}.rviz'
+    out_path.write_text(text, encoding='utf-8')
+    return str(out_path)
 
 
 def generate_launch_description():
@@ -21,6 +40,8 @@ def generate_launch_description():
         start_rsp = IfCondition(LaunchConfiguration('start_rsp')).evaluate(context)
         use_rviz = IfCondition(LaunchConfiguration('rviz')).evaluate(context)
         use_jsp_gui = IfCondition(LaunchConfiguration('state_publisher_gui')).evaluate(context)
+        use_sim_time = ParameterValue(LaunchConfiguration('use_sim_time'), value_type=bool)
+        cfg_rviz = LaunchConfiguration('rviz_config').perform(context) or rviz_path
 
         if start_rsp:
             robot_description = ParameterValue(
@@ -34,6 +55,7 @@ def generate_launch_description():
                 parameters=[{
                     'robot_description': robot_description,
                     'frame_prefix': tf_prefix,
+                    'use_sim_time': use_sim_time,
                 }],
             ))
 
@@ -42,6 +64,7 @@ def generate_launch_description():
                 package='joint_state_publisher_gui',
                 executable='joint_state_publisher_gui',
                 namespace=ns,
+                parameters=[{'use_sim_time': use_sim_time}],
             ))
 
         if use_rviz:
@@ -49,7 +72,8 @@ def generate_launch_description():
                 package='rviz2',
                 executable='rviz2',
                 namespace=ns,
-                arguments=['-d', rviz_path],
+                arguments=['-d', _namespaced_rviz_config(cfg_rviz, ns)],
+                parameters=[{'use_sim_time': use_sim_time}],
                 output='screen',
             ))
 
@@ -59,6 +83,8 @@ def generate_launch_description():
         DeclareLaunchArgument('rviz', default_value='true'),
         DeclareLaunchArgument('state_publisher_gui', default_value='true'),
         DeclareLaunchArgument('start_rsp', default_value='true'),
+        DeclareLaunchArgument('use_sim_time', default_value='false'),
+        DeclareLaunchArgument('rviz_config', default_value=''),
         DeclareLaunchArgument('robot_namespace', default_value=''),
         OpaqueFunction(function=launch_setup),
     ])

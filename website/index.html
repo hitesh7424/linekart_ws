@@ -226,7 +226,22 @@
         </div>
         <div class="bridge-status">
           <i data-lucide="radio"></i><span id="bridge-status" role="status"></span>
+          <span class="runtime-badge" id="runtime-mode-badge">Live ROS 2 / Gazebo</span>
           <button id="cancel-retry" hidden>Cancel retry</button>
+        </div>
+
+        <div class="safety-bar">
+          <div class="safety-badges">
+            <span>Mode <strong id="control-mode">DISCONNECTED</strong></span>
+            <span>Source <strong id="active-source">none</strong></span>
+            <span>Nav <strong id="nav-state">Disconnected</strong></span>
+            <span>Sensors <strong id="sensor-health">—</strong></span>
+            <span>Faults <strong id="control-faults">none</strong></span>
+          </div>
+          <div class="safety-actions">
+            <button id="estop-btn" class="estop-btn" disabled>EMERGENCY STOP</button>
+            <button id="estop-reset-btn" disabled>Reset E-Stop</button>
+          </div>
         </div>
 
         <div class="dash-grid">
@@ -245,8 +260,25 @@
               <div><span>Turn rate</span><output id="angular">—</output></div>
               <div><span>Top plate</span><output id="lift-height">—</output></div>
               <div><span>Nearest obstacle</span><output id="lidar-distance">—</output></div>
-              <div><span>Floor distance (IR)</span><output id="ir-distance">—</output></div>
+              <div><span>IR line sensor (luma)</span><output id="ir-distance">—</output></div>
               <div><span>Odometry X / Y</span><output id="pose">—</output></div>
+              <div><span>Filtered (EKF)</span><output id="pose-filtered">—</output></div>
+            </div>
+          </section>
+
+          <section class="robot-scene" id="nav-card">
+            <div class="robot-heading">
+              <h2><i data-lucide="navigation"></i>Autonomous Map &amp; Nav2</h2>
+              <span id="nav-map-status">Waiting for /map</span>
+            </div>
+            <canvas id="nav-map" width="320" height="320" aria-label="Interactive occupancy grid map for navigation goal selection"></canvas>
+            <p class="nav-hint">Click on map to set destination; drag to set goal heading.</p>
+            <div class="nav-controls-row">
+              <output id="nav-goal-readout">No goal selected</output>
+              <div class="nav-buttons">
+                <button id="nav-start" class="primary" disabled>Start navigation</button>
+                <button id="nav-cancel" disabled>Cancel goal</button>
+              </div>
             </div>
           </section>
 

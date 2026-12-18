@@ -1,0 +1,55 @@
+from pathlib import Path
+
+from ament_index_python.packages import get_package_share_directory
+from launch import LaunchDescription
+from launch.actions import DeclareLaunchArgument, OpaqueFunction
+from launch.conditions import IfCondition
+from launch.substitutions import LaunchConfiguration
+from launch_ros.actions import Node
+from launch_ros.parameter_descriptions import ParameterValue
+
+
+def generate_launch_description():
+    pkg_share = Path(get_package_share_directory('robo_perception'))
+    default_cfg = str(pkg_share / 'config' / 'stereo_depth.yaml')
+
+    def launch_setup(context):
+        actions = []
+        ns = LaunchConfiguration('robot_namespace').perform(context).strip('/')
+        use_sim_time = ParameterValue(LaunchConfiguration('use_sim_time'), value_type=bool)
+        use_stereo = IfCondition(LaunchConfiguration('stereo_depth')).evaluate(context)
+        use_vis = IfCondition(LaunchConfiguration('depth_vis')).evaluate(context)
+
+        if use_stereo:
+            actions.append(Node(
+                package='robo_perception',
+                executable='stereo_depth.py',
+                namespace=ns,
+                parameters=[
+                    LaunchConfiguration('perception_config_file').perform(context),
+                    {
+                        'robot_namespace': ns,
+                        'use_sim_time': use_sim_time,
+                    },
+                ],
+                output='screen',
+            ))
+        elif use_vis:
+            actions.append(Node(
+                package='robo_perception',
+                executable='depth_visualizer.py',
+                namespace=ns,
+                parameters=[{'use_sim_time': use_sim_time}],
+                output='screen',
+            ))
+
+        return actions
+
+    return LaunchDescription([
+        DeclareLaunchArgument('robot_namespace', default_value=''),
+        DeclareLaunchArgument('use_sim_time', default_value='true'),
+        DeclareLaunchArgument('stereo_depth', default_value='false'),
+        DeclareLaunchArgument('depth_vis', default_value='true'),
+        DeclareLaunchArgument('perception_config_file', default_value=default_cfg),
+        OpaqueFunction(function=launch_setup),
+    ])

@@ -1,0 +1,7 @@
+stereo_depth:
+  ros__parameters:
+    baseline: 0.052
+    num_disparities: 128
+    block_size: 7
+    min_depth: 0.15
+    max_depth: 10.0

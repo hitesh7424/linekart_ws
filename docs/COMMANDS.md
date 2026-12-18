@@ -1,4 +1,6 @@
-# Commands used to make this possible
+# Historical LineKart Commands (Archived)
+
+> **Historical notice:** This file documents the retired `linekart` / `linecart_gazebo` prototype packages and is kept for reference only. For current Robo simulation and navigation commands, see [../commands.md](../commands.md).
 
 ## ROS2
 

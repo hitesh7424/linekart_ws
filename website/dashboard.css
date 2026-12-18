@@ -165,3 +165,84 @@
 #account-bar span { display: flex; align-items: center; gap: 8px; color: var(--sub); overflow-wrap: anywhere; }
 #account-email { font-size: 13px; }
 #account-bar svg { color: var(--accent); }
+
+.runtime-badge {
+  margin-left: auto;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 12px;
+  background: rgba(97, 175, 239, 0.15);
+  color: #61afef;
+}
+
+.safety-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 14px;
+  margin-bottom: 14px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.safety-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+  font-size: 13px;
+}
+
+.safety-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.estop-btn {
+  background: #d9434e !important;
+  color: #fff !important;
+  font-weight: 700;
+  border: none;
+  padding: 8px 14px;
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.estop-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+#nav-map {
+  width: 100%;
+  max-width: 360px;
+  aspect-ratio: 1;
+  border-radius: 10px;
+  background: #14171d;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  cursor: crosshair;
+  display: block;
+  margin: 8px auto;
+}
+
+.nav-hint {
+  font-size: 12px;
+  opacity: 0.75;
+  margin: 6px 0;
+}
+
+.nav-controls-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.nav-buttons {
+  display: flex;
+  gap: 8px;
+}

@@ -11,7 +11,7 @@ from geometry_msgs.msg import Twist
 from nav_msgs.msg import Odometry
 from rclpy.node import Node
 from sensor_msgs.msg import Image, JointState, LaserScan
-from std_msgs.msg import Float64
+from std_msgs.msg import Bool, Float64, String
 
 
 def yaw_from_quaternion(q):
@@ -39,9 +39,11 @@ class TeachPendantNode(Node):
         self.lidar_min = None
         self.ir_luma = None
         self.top_plate_pos = 0.0
+        self.control_mode = 'UNKNOWN'
 
         self.cmd_pub = None
         self.lift_pub = None
+        self.estop_pub = None
         self.subs = []
         self.namespace = ''
         self.set_namespace(ns)
@@ -61,15 +63,19 @@ class TeachPendantNode(Node):
                 self.destroy_publisher(self.cmd_pub)
             if self.lift_pub is not None:
                 self.destroy_publisher(self.lift_pub)
+            if self.estop_pub is not None:
+                self.destroy_publisher(self.estop_pub)
 
             self.namespace = clean
-            self.cmd_pub = self.create_publisher(Twist, f'{prefix}/cmd_vel', 10)
-            self.lift_pub = self.create_publisher(Float64, f'{prefix}/top_plate/position', 10)
+            self.cmd_pub = self.create_publisher(Twist, f'{prefix}/teleop/cmd_vel', 10)
+            self.lift_pub = self.create_publisher(Float64, f'{prefix}/lift/command', 10)
+            self.estop_pub = self.create_publisher(Bool, f'{prefix}/control/estop', 10)
 
             self.subs.append(self.create_subscription(Odometry, f'{prefix}/odom', self._on_odom, 10))
             self.subs.append(self.create_subscription(LaserScan, f'{prefix}/scan', self._on_scan, 10))
             self.subs.append(self.create_subscription(Image, f'{prefix}/ir_sensor/image_raw', self._on_ir, 10))
             self.subs.append(self.create_subscription(JointState, f'{prefix}/joint_states', self._on_joints, 10))
+            self.subs.append(self.create_subscription(String, f'{prefix}/control/mode', self._on_mode, 10))
 
     def _on_odom(self, msg):
         p = msg.pose.pose.position
@@ -96,6 +102,15 @@ class TeachPendantNode(Node):
                 with self.lock:
                     self.top_plate_pos = msg.position[idx]
 
+    def _on_mode(self, msg):
+        with self.lock:
+            self.control_mode = msg.data
+
+    def send_estop(self, active: bool):
+        with self.lock:
+            if self.estop_pub is not None:
+                self.estop_pub.publish(Bool(data=active))
+
     def send_twist(self, vx, wz):
         msg = Twist()
         msg.linear.x = float(vx)
@@ -120,6 +135,7 @@ class TeachPendantNode(Node):
                 'lidar_min': self.lidar_min,
                 'ir_luma': self.ir_luma,
                 'top_plate_pos': self.top_plate_pos,
+                'control_mode': self.control_mode,
             }
 
 
@@ -166,12 +182,18 @@ class TeachPendantGUI:
         tk.Button(ns_box, text='Apply', command=self._apply_ns, bg='#3e4451', fg='white', relief='flat').pack(side='left', padx=(4, 0))
 
         # E-STOP
+        estop_row = ttk.Frame(self.root)
+        estop_row.pack(fill='x', padx=10, pady=(0, 8))
         estop = tk.Button(
-            self.root, text='EMERGENCY STOP (Space)', command=self.emergency_stop,
+            estop_row, text='EMERGENCY STOP (Space)', command=self.emergency_stop,
             bg='#e06c75', fg='#ffffff', activebackground='#be5046',
             font=('Sans', 12, 'bold'), height=2, relief='raised'
         )
-        estop.pack(fill='x', padx=10, pady=(0, 8))
+        estop.pack(side='left', fill='x', expand=True)
+        tk.Button(
+            estop_row, text='RESET E-STOP', command=self.reset_estop,
+            bg='#98c379', fg='#1e222a', font=('Sans', 10, 'bold'), height=2
+        ).pack(side='right', padx=(6, 0))
 
         # Jog Pad
         jog_frame = ttk.LabelFrame(self.root, text='Drive Jog (Hold Button or WASD / Arrows)', padding=8)
@@ -274,6 +296,10 @@ class TeachPendantGUI:
         self.jog_vx = 0.0
         self.jog_wz = 0.0
         self.node.send_twist(0.0, 0.0)
+        self.node.send_estop(True)
+
+    def reset_estop(self):
+        self.node.send_estop(False)
 
     def _teach_pose(self):
         st = self.node.get_state()
@@ -320,7 +346,7 @@ class TeachPendantGUI:
         ns_disp = f"/{st['ns']}" if st['ns'] else '/ (default)'
         self.tel_label.config(
             text=(
-                f"Namespace : {ns_disp}\n"
+                f"Namespace : {ns_disp}   |   Mode : {st['control_mode']}\n"
                 f"Odom Pose : x={x:+.2f} m  y={y:+.2f} m  yaw={math.degrees(yaw):+.1f}°\n"
                 f"Velocity  : vx={vx:+.2f} m/s  wz={wz:+.2f} rad/s\n"
                 f"LiDAR Min : {lidar_str}   |   IR Luma : {ir_str}\n"

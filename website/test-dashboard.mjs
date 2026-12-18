@@ -25,13 +25,21 @@ export async function verifyDashboard(browser, site) {
   const publish = (topic, msg) => socket.send(JSON.stringify({ op: 'publish', topic: prefix + topic, msg }))
   const feed = () => {
     publish('/web/ready', { data: true })
+    publish('/control/status', { data: JSON.stringify({ mode: 'MANUAL', active_source: 'none', estop: false, ready: true, faults: [], sensor_health: { odom: true, joints: true, scan: true, imu: true } }) })
     publish('/joint_states', { name: ['top_plate_joint'], position: [0.045] })
     publish('/odom', {
       pose: { pose: { position: { x: 1.25, y: -0.5 } } },
       twist: { twist: { linear: { x: 0 }, angular: { z: 0 } } },
     })
+    publish('/odometry/filtered', {
+      pose: { pose: { position: { x: 1.26, y: -0.49 }, orientation: { x: 0, y: 0, z: 0, w: 1 } } },
+    })
+    publish('/map', {
+      info: { resolution: 0.05, width: 20, height: 20, origin: { position: { x: -0.5, y: -0.5, z: 0 }, orientation: { w: 1 } } },
+      data: Array(400).fill(0),
+    })
     publish('/scan', { angle_min: 0, angle_increment: Math.PI / 2, range_min: 0.1, range_max: 8, ranges: [1, 2, null, 6] })
-    publish('/ir_sensor/scan', { range_min: 0.005, range_max: 0.5, ranges: [0.031, 0.04] })
+    publish('/ir_sensor/image_raw', { width: 2, height: 1, encoding: 'rgb8', data: btoa('\x80\x80\x80\x80\x80\x80') })
   }
   const commands = topic => frames.filter(frame => frame.op === 'publish' && frame.topic === prefix + topic)
   const toggle = page.locator('#manual')
@@ -46,9 +54,24 @@ export async function verifyDashboard(browser, site) {
     await until(() => page.locator('#scan-map .scan-points circle').count().then(n => n === 2))
     assert.equal(await page.locator('#scan-map .scan-points circle').first().getAttribute('cy'), '-1')
     assert.equal(await page.locator('#lidar-distance').textContent(), '1.00 m')
-    assert.equal(await page.locator('#ir-distance').textContent(), '31 mm')
+    await until(async () => (await page.locator('#ir-distance').textContent()) === '128/255')
     assert.equal(await page.locator('#pose').textContent(), '1.25 / -0.50 m')
+    assert.equal(await page.locator('#pose-filtered').textContent(), '1.26 / -0.49 m')
+    assert.equal(await page.locator('#control-mode').textContent(), 'MANUAL')
     assert.equal(await page.locator('#lift-height').textContent(), '45 mm')
+
+    // Interactive map goal + NavigateToPose + cancel
+    const mapBox = await page.locator('#nav-map').boundingBox()
+    await page.mouse.click(mapBox.x + mapBox.width * 0.7, mapBox.y + mapBox.height * 0.3)
+    await until(() => page.locator('#nav-start').isEnabled())
+    await page.locator('#nav-start').click()
+    await until(() => frames.some(f => f.op === 'send_action_goal' && f.action === '/navigate_to_pose'))
+    await page.locator('#nav-cancel').click()
+    await until(() => frames.some(f => f.op === 'cancel_action_goal' && f.action === '/navigate_to_pose'))
+
+    // E-stop button
+    await page.locator('#estop-btn').click()
+    await until(() => commands('/control/estop').at(-1)?.msg.data === true)
 
     await toggle.click()
     await page.keyboard.down('w')

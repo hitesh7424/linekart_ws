@@ -3,14 +3,12 @@ project(robo_control)
 
 find_package(ament_cmake REQUIRED)
 
-install(DIRECTORY launch
+install(DIRECTORY config launch
   DESTINATION share/${PROJECT_NAME}
 )
 
 install(PROGRAMS
-  scripts/stereo_depth.py
-  scripts/teach_pendant.py
-  scripts/web_control.py
+  scripts/safety_controller.py
   DESTINATION lib/${PROJECT_NAME}
 )
 

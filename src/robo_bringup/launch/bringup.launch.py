@@ -2,30 +2,104 @@ from pathlib import Path
 
 from ament_index_python.packages import get_package_share_directory
 from launch import LaunchDescription
-from launch.actions import DeclareLaunchArgument, IncludeLaunchDescription, OpaqueFunction
+from launch.actions import DeclareLaunchArgument, IncludeLaunchDescription, LogInfo, OpaqueFunction
 from launch.conditions import IfCondition
 from launch.launch_description_sources import PythonLaunchDescriptionSource
 from launch.substitutions import LaunchConfiguration
-from launch_ros.actions import Node
 
 
 def generate_launch_description():
     gz_share = Path(get_package_share_directory('robo_gazebo'))
     desc_share = Path(get_package_share_directory('robo_description'))
     ctrl_share = Path(get_package_share_directory('robo_control'))
+    loc_share = Path(get_package_share_directory('robo_localization'))
+    map_share = Path(get_package_share_directory('robo_mapping'))
+    nav_share = Path(get_package_share_directory('robo_navigation'))
+    perc_share = Path(get_package_share_directory('robo_perception'))
+    teleop_share = Path(get_package_share_directory('robo_teleop'))
+    web_share = Path(get_package_share_directory('robo_web_bridge'))
 
     gazebo_launch = str(gz_share / 'launch' / 'gazebo.launch.py')
     display_launch = str(desc_share / 'launch' / 'display.launch.py')
-    web_control_launch = str(ctrl_share / 'launch' / 'web_control.launch.py')
+    control_launch = str(ctrl_share / 'launch' / 'control.launch.py')
+    localization_launch = str(loc_share / 'launch' / 'localization.launch.py')
+    mapping_launch = str(map_share / 'launch' / 'mapping.launch.py')
+    navigation_launch = str(nav_share / 'launch' / 'navigation.launch.py')
+    perception_launch = str(perc_share / 'launch' / 'perception.launch.py')
+    teleop_launch = str(teleop_share / 'launch' / 'teach_pendant.launch.py')
+    web_control_launch = str(web_share / 'launch' / 'web_control.launch.py')
 
     def launch_setup(context):
         actions = []
+        mode = LaunchConfiguration('mode').perform(context).strip().lower()
         sim = IfCondition(LaunchConfiguration('sim')).evaluate(context)
+        control = IfCondition(LaunchConfiguration('control')).evaluate(context)
         rviz = IfCondition(LaunchConfiguration('rviz')).evaluate(context)
         teach_pendant = IfCondition(LaunchConfiguration('teach_pendant')).evaluate(context)
         state_pub_gui = IfCondition(LaunchConfiguration('state_publisher_gui')).evaluate(context)
         web_control = IfCondition(LaunchConfiguration('web_control')).evaluate(context)
+        stereo_depth = IfCondition(LaunchConfiguration('stereo_depth')).evaluate(context)
+        mapping = IfCondition(LaunchConfiguration('mapping')).evaluate(context)
+        navigation = IfCondition(LaunchConfiguration('navigation')).evaluate(context)
+        localization = IfCondition(LaunchConfiguration('localization')).evaluate(context)
+        headless = IfCondition(LaunchConfiguration('headless')).evaluate(context)
+
+        if mode:
+            valid_modes = {'manual', 'mapping', 'navigation', 'slam_nav', 'visualization', 'hardware'}
+            if mode not in valid_modes:
+                raise RuntimeError(f'Unknown mode "{mode}". Valid modes: {sorted(valid_modes)}')
+            if mode == 'manual':
+                sim = True
+                control = True
+            elif mode == 'mapping':
+                sim = True
+                control = True
+                localization = True
+                mapping = True
+                if not headless:
+                    rviz = True
+            elif mode == 'navigation':
+                sim = True
+                control = True
+                localization = True
+                navigation = True
+                if not headless:
+                    rviz = True
+            elif mode == 'slam_nav':
+                sim = True
+                control = True
+                localization = True
+                mapping = True
+                navigation = True
+                if not headless:
+                    rviz = True
+            elif mode == 'visualization':
+                sim = False
+                rviz = True
+                state_pub_gui = True
+            elif mode == 'hardware':
+                sim = False
+                control = True
+
+        localization = localization or mapping or navigation
         ns = LaunchConfiguration('robot_namespace').perform(context).strip('/')
+        use_sim_time_arg = LaunchConfiguration('use_sim_time').perform(context).strip().lower()
+        use_sim_time = ('true' if sim else 'false') if use_sim_time_arg in ('', 'auto') else use_sim_time_arg
+
+        world_path = LaunchConfiguration('world').perform(context)
+        world_stem = Path(world_path).stem
+        map_arg = LaunchConfiguration('map').perform(context).strip()
+        if map_arg in ('', 'auto'):
+            candidate = map_share / 'maps' / f'{world_stem}.yaml'
+            map_file = str(candidate if candidate.is_file() else (map_share / 'maps' / 'room.yaml'))
+        else:
+            map_file = map_arg
+        if navigation and not mapping and not Path(map_file).is_file():
+            raise RuntimeError(f'Navigation requires an existing map YAML file, not found: {map_file}')
+
+        if sim and state_pub_gui:
+            actions.append(LogInfo(msg='[robo_bringup] Ignoring state_publisher_gui:=true while sim:=true (Gazebo publishes joint_states).'))
+            state_pub_gui = False
 
         if sim:
             actions.append(IncludeLaunchDescription(
@@ -34,30 +108,93 @@ def generate_launch_description():
                     'world': LaunchConfiguration('world'),
                     'headless': LaunchConfiguration('headless'),
                     'start_gazebo': LaunchConfiguration('start_gazebo'),
-                    'stereo_depth': LaunchConfiguration('stereo_depth'),
-                    'teach_pendant': LaunchConfiguration('teach_pendant'),
+                    'bridge_clock': LaunchConfiguration('bridge_clock'),
+                    'publish_odom_tf': 'false' if localization else 'true',
                     'robot_namespace': ns,
                     'spawn_x': LaunchConfiguration('spawn_x'),
                     'spawn_y': LaunchConfiguration('spawn_y'),
                     'spawn_z': LaunchConfiguration('spawn_z'),
                 }.items(),
             ))
-        elif teach_pendant:
-            actions.append(Node(
-                package='robo_control',
-                executable='teach_pendant.py',
-                namespace=ns,
-                parameters=[{'robot_namespace': ns}],
-                output='screen',
+
+            actions.append(IncludeLaunchDescription(
+                PythonLaunchDescriptionSource(perception_launch),
+                launch_arguments={
+                    'robot_namespace': ns,
+                    'use_sim_time': use_sim_time,
+                    'stereo_depth': 'true' if stereo_depth else 'false',
+                    'depth_vis': 'true',
+                }.items(),
+            ))
+
+        if sim or control:
+            actions.append(IncludeLaunchDescription(
+                PythonLaunchDescriptionSource(control_launch),
+                launch_arguments={
+                    'robot_namespace': ns,
+                    'use_sim_time': use_sim_time,
+                }.items(),
+            ))
+
+        if localization:
+            actions.append(IncludeLaunchDescription(
+                PythonLaunchDescriptionSource(localization_launch),
+                launch_arguments={
+                    'robot_namespace': ns,
+                    'use_sim_time': use_sim_time,
+                }.items(),
+            ))
+
+        if mapping:
+            auto_save_arg = LaunchConfiguration('auto_save_map').perform(context).strip().lower()
+            auto_save_map = ('true' if mode == 'slam_nav' else 'false') if auto_save_arg in ('', 'auto') else auto_save_arg
+            slam_map = str(Path(map_file).with_suffix('')) if mode == 'slam_nav' else ''
+            actions.append(IncludeLaunchDescription(
+                PythonLaunchDescriptionSource(mapping_launch),
+                launch_arguments={
+                    'robot_namespace': ns,
+                    'use_sim_time': use_sim_time,
+                    'slam_map': slam_map,
+                    'auto_save_map': auto_save_map,
+                }.items(),
+            ))
+
+        if navigation:
+            actions.append(IncludeLaunchDescription(
+                PythonLaunchDescriptionSource(navigation_launch),
+                launch_arguments={
+                    'robot_namespace': ns,
+                    'use_sim_time': use_sim_time,
+                    'use_slam': 'true' if mapping else 'false',
+                    'map': map_file,
+                }.items(),
+            ))
+
+        if teach_pendant:
+            actions.append(IncludeLaunchDescription(
+                PythonLaunchDescriptionSource(teleop_launch),
+                launch_arguments={
+                    'robot_namespace': ns,
+                    'use_sim_time': use_sim_time,
+                }.items(),
             ))
 
         if rviz or state_pub_gui:
+            rviz_cfg = ''
+            if navigation:
+                rviz_cfg = str(nav_share / 'rviz' / 'navigation.rviz')
+            elif mapping:
+                rviz_cfg = str(map_share / 'rviz' / 'mapping.rviz')
+            elif localization:
+                rviz_cfg = str(loc_share / 'rviz' / 'localization.rviz')
             actions.append(IncludeLaunchDescription(
                 PythonLaunchDescriptionSource(display_launch),
                 launch_arguments={
-                    'rviz': LaunchConfiguration('rviz'),
-                    'state_publisher_gui': LaunchConfiguration('state_publisher_gui'),
+                    'rviz': 'true' if rviz else 'false',
+                    'state_publisher_gui': 'true' if state_pub_gui else 'false',
                     'start_rsp': 'false' if sim else 'true',
+                    'use_sim_time': use_sim_time,
+                    'rviz_config': rviz_cfg,
                     'robot_namespace': ns,
                 }.items(),
             ))
@@ -68,22 +205,32 @@ def generate_launch_description():
                 launch_arguments={
                     'robot_namespace': ns,
                     'port': LaunchConfiguration('port'),
+                    'use_sim_time': use_sim_time,
                 }.items(),
             ))
 
         return actions
 
     return LaunchDescription([
+        DeclareLaunchArgument('mode', default_value='', description='Optional preset: manual, mapping, navigation, visualization, hardware'),
         DeclareLaunchArgument('sim', default_value='false'),
+        DeclareLaunchArgument('control', default_value='false'),
+        DeclareLaunchArgument('use_sim_time', default_value='auto'),
         DeclareLaunchArgument('headless', default_value='false'),
         DeclareLaunchArgument('rviz', default_value='false'),
         DeclareLaunchArgument('teach_pendant', default_value='false'),
         DeclareLaunchArgument('state_publisher_gui', default_value='false'),
         DeclareLaunchArgument('web_control', default_value='false'),
         DeclareLaunchArgument('port', default_value='9090'),
-        DeclareLaunchArgument('stereo_depth', default_value='true'),
+        DeclareLaunchArgument('stereo_depth', default_value='false'),
+        DeclareLaunchArgument('localization', default_value='false'),
+        DeclareLaunchArgument('mapping', default_value='false'),
+        DeclareLaunchArgument('auto_save_map', default_value='auto', description='Periodically save updated SLAM map (auto enables for mode:=slam_nav)'),
+        DeclareLaunchArgument('navigation', default_value='false'),
+        DeclareLaunchArgument('map', default_value='auto', description='Map YAML path or "auto" to match world name'),
         DeclareLaunchArgument('world', default_value=str(gz_share / 'worlds' / 'room.sdf')),
         DeclareLaunchArgument('start_gazebo', default_value='true'),
+        DeclareLaunchArgument('bridge_clock', default_value='true'),
         DeclareLaunchArgument('robot_namespace', default_value=''),
         DeclareLaunchArgument('spawn_x', default_value='-1.5'),
         DeclareLaunchArgument('spawn_y', default_value='0.4'),

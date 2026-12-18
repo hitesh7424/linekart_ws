@@ -19,7 +19,7 @@ const descriptions = {
   lidar_link: ['YDLIDAR X2', '360° laser scanner with 360 samples, 0.1–8 m range and 7 Hz update rate.', [-105, 0, 85]],
   camera_link: ['Stereo camera', 'Waveshare AR0144 stereo pair, 1280 × 800 per eye with a 52 mm baseline.', [105, 0, 90]],
   ir_mount_link: ['IR mount', 'Front mounting bracket for the downward-facing infrared module.', [120, 0, 0]],
-  ir_sensor_link: ['IR sensor', 'Downward-facing distance sensor for floor measurements.', [130, 65, -45]],
+  ir_sensor_link: ['IR sensor', 'Downward-facing optical IR line sensor for floor reflectivity.', [130, 65, -45]],
   ir_light_link: ['IR light', 'Downward-facing illumination module.', [130, -65, -45]],
 }
 // URDF uses metres and fixed-axis roll, pitch, yaw. The viewer uses mm and Z up.

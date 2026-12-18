@@ -1,21 +1,47 @@
 # Robo
 
-A ROS 2 Lyrical workspace for the Robo mobile robot, its Gazebo room simulation and browser dashboard. Maintained by @hitesh.
+A ROS 2 Lyrical workspace for the Robo mobile robot, its Gazebo room simulation, centralized safety control, EKF localization, SLAM mapping, Nav2 autonomous navigation, and browser dashboard. Maintained by @hitesh.
 
 ## Handoff for Gemini or another coding assistant
 
 > Read `AGENTS.md` and this README first. Check `git status --short` and the files relevant to the new request. Continue from the current workspace, preserve existing edits, and update the change log and verification here before handing back.
 
-This README is the handoff record. It covers the changes in this workspace from the factory simulation onward. The working tree also contains earlier edits to the ROS package, so check the current files before assuming the older fleet layout still applies.
+## Package architecture
+
+- `robo_description`: URDF/Xacro, meshes, optical frames, RViz configs, `display.launch.py`
+- `robo_gazebo`: Gazebo worlds (`empty.sdf`, `room.sdf`), `room_model_v1`, `ros_gz_bridge`, entity spawner
+- `robo_control`: Centralized `safety_controller.py` (velocity mux, `IDLE`/`MANUAL`/`AUTONOMOUS`/`ESTOP`/`FAULT` modes, limits, timeouts, lift interlocks)
+- `robo_perception`: `stereo_depth.py` StereoSGBM depth estimation
+- `robo_teleop`: `teach_pendant.py` desktop GUI
+- `robo_web_bridge`: `web_control.py` + localhost-only `rosbridge_server`
+- `robo_localization`: 2D EKF (`robot_localization` `ekf_node`) fusing `/odom` + `/imu/data`
+- `robo_mapping`: SLAM Toolbox online async mapping, pose-graph continuation (`slam_map_sync.py`), and saved maps (`maps/room.{posegraph,data,pgm,yaml}`, `maps/room_map.{pgm,yaml}`)
+- `robo_navigation`: Nav2 stack + `nav_safety_bridge.py`
+- `robo_bringup`: Unified `bringup.launch.py` (`mode:=manual|mapping|navigation|slam_nav|visualization|hardware`) and integration tests
+
+See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the full topic/service/action/TF inventory.
 
 ## Run the current setup
 
-See [commands.md](commands.md) for the three terminal commands to run the Robo Gazebo room, ROS web control relay and dashboard. See the [website README](website/README.md) for static and portable builds and browser tests. Earlier change log entries describe the previous robot and its retired package.
+See [commands.md](commands.md) for build, test, manual simulation, SLAM mapping, map saving, Nav2 autonomous navigation, and website commands. See [website/README.md](website/README.md) for website builds and Playwright tests.
+
+## Verified in this milestone
+
+- `colcon build --symlink-install`: all 10 ROS 2 packages built cleanly.
+- `colcon test --packages-select robo_bringup`: passed (`1 test, 0 errors, 0 failures, 0 skipped` covering Python compile, YAML configs, xacro/URDF, all 10 launch files, and dependency DAG).
+- `SafetyController` functional test: verified velocity clamping (`0.33 m/s`), `teleop` > `web` priority, `0.35 s` timeout, latched E-stop/reset, and lift/drive interlocks.
+- Headless Gazebo EKF validation: `STATIONARY_DRIFT_M: 0.000000`, `DIFF_XY_M: 0.0008`, `DIFF_YAW_DEG: 0.01` vs raw `/odom`.
+- Headless Gazebo SLAM validation: `/map` published (`140x107 @ 0.05 m/pix`) and saved to `src/robo_mapping/maps/room_map.{pgm,yaml}`.
+- Headless Gazebo Nav2 validation: `NavigateToPose` action ready, goal accepted, automatic `AUTONOMOUS` mode transition, and goal cancellation verified.
+- Website `npm run build && npm test`: all 4 Playwright suites passed (including interactive map goal, `NavigateToPose`, cancel, E-stop, `/ir_sensor/image_raw`, MuJoCo, and portable build).
+- `mode:=slam_nav` map load & update: verified `slam_map_sync.py` periodically saves `src/robo_mapping/maps/room.{posegraph,data,yaml,pgm}` (and symlinks into `install/robo_mapping/share/robo_mapping/maps/`), and verified subsequent `ros2 launch robo_bringup bringup.launch.py mode:=slam_nav` loads `room.posegraph`/`room.data` into `async_slam_toolbox_node` to continue mapping.
+- `colcon test --packages-select robo_bringup` after adding `slam_map_sync.py` (`1 test, 0 errors, 0 failures, 0 skipped`).
+
+## Unverified / open items
+
+- Full multi-waypoint long-distance Nav2 obstacle-avoidance completion run (and live GUI RViz/Gazebo visual inspection) remains unverified in this headless session (goal acceptance, mode transition, and cancellation were verified).
+- Physical hardware drivers (`mode:=hardware` boundary only) are out of scope for this milestone.
 
 ## Change log
 
-See [CHANGELOG.md](CHANGELOG.md) for the full history of workspace changes (including the split of `robo_bot` into `robo_description`, `robo_gazebo`, `robo_control`, and `robo_bringup`, plus earlier `linekart` and `website` entries).
-
-## Current scope
-
-Robo can be operated via the desktop teach pendant or the browser dashboard when Gazebo and the web control relay are running. The standalone explorer and simplified MuJoCo simulation can run without ROS. The furnished room simulation is available through Gazebo.
+See [CHANGELOG.md](CHANGELOG.md) for the full history of workspace changes.

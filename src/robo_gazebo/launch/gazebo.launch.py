@@ -49,10 +49,10 @@ def generate_launch_description():
             value_type=str,
         )
 
+        publish_odom_tf = IfCondition(LaunchConfiguration('publish_odom_tf')).evaluate(context)
         bridge_args = [
             f'{ns_prefix}/cmd_vel@geometry_msgs/msg/Twist]gz.msgs.Twist',
             f'{ns_prefix}/odom@nav_msgs/msg/Odometry[gz.msgs.Odometry',
-            f'{ns_prefix}/tf@tf2_msgs/msg/TFMessage[gz.msgs.Pose_V',
             f'{ns_prefix}/joint_states@sensor_msgs/msg/JointState[gz.msgs.Model',
             f'{ns_prefix}/top_plate/position@std_msgs/msg/Float64]gz.msgs.Double',
             f'{ns_prefix}/scan@sensor_msgs/msg/LaserScan[gz.msgs.LaserScan',
@@ -62,10 +62,15 @@ def generate_launch_description():
             f'{ns_prefix}/camera/left/camera_info@sensor_msgs/msg/CameraInfo[gz.msgs.CameraInfo',
             f'{ns_prefix}/camera/right/image_raw@sensor_msgs/msg/Image[gz.msgs.Image',
             f'{ns_prefix}/camera/right/camera_info@sensor_msgs/msg/CameraInfo[gz.msgs.CameraInfo',
+            f'{ns_prefix}/camera/depth/image_raw@sensor_msgs/msg/Image[gz.msgs.Image',
+            f'{ns_prefix}/camera/depth/camera_info@sensor_msgs/msg/CameraInfo[gz.msgs.CameraInfo',
             f'{ns_prefix}/imu/data@sensor_msgs/msg/Imu[gz.msgs.IMU',
             f'{ns_prefix}/imu/mag@sensor_msgs/msg/MagneticField[gz.msgs.Magnetometer',
         ]
-        if start_gz:
+        if publish_odom_tf:
+            bridge_args.append(f'{ns_prefix}/tf@tf2_msgs/msg/TFMessage[gz.msgs.Pose_V')
+        bridge_clock = IfCondition(LaunchConfiguration('bridge_clock')).evaluate(context)
+        if bridge_clock:
             bridge_args.insert(0, '/clock@rosgraph_msgs/msg/Clock[gz.msgs.Clock')
 
         actions.extend([
@@ -99,22 +104,6 @@ def generate_launch_description():
                 arguments=bridge_args,
                 output='screen',
             ),
-            Node(
-                package='robo_control',
-                executable='stereo_depth.py',
-                namespace=ns,
-                parameters=[{'robot_namespace': ns, 'use_sim_time': True}],
-                condition=IfCondition(LaunchConfiguration('stereo_depth')),
-                output='screen',
-            ),
-            Node(
-                package='robo_control',
-                executable='teach_pendant.py',
-                namespace=ns,
-                parameters=[{'robot_namespace': ns}],
-                condition=IfCondition(LaunchConfiguration('teach_pendant')),
-                output='screen',
-            ),
         ])
         return actions
 
@@ -122,8 +111,8 @@ def generate_launch_description():
         DeclareLaunchArgument('world', default_value=str(pkg_share / 'worlds' / 'empty.sdf')),
         DeclareLaunchArgument('headless', default_value='false'),
         DeclareLaunchArgument('start_gazebo', default_value='true'),
-        DeclareLaunchArgument('stereo_depth', default_value='true'),
-        DeclareLaunchArgument('teach_pendant', default_value='false'),
+        DeclareLaunchArgument('bridge_clock', default_value='true'),
+        DeclareLaunchArgument('publish_odom_tf', default_value='true'),
         DeclareLaunchArgument('robot_namespace', default_value=''),
         DeclareLaunchArgument('spawn_x', default_value='0.0'),
         DeclareLaunchArgument('spawn_y', default_value='0.0'),

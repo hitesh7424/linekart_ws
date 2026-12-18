@@ -1,0 +1,21 @@
+safety_controller:
+  ros__parameters:
+    max_linear_vel: 0.33
+    max_angular_vel: 2.0
+    max_linear_accel: 1.0
+    max_angular_accel: 2.0
+    manual_cmd_timeout_sec: 0.35
+    nav_cmd_timeout_sec: 0.50
+    odom_timeout_sec: 0.50
+    joints_timeout_sec: 0.50
+    scan_timeout_sec: 1.50
+    imu_timeout_sec: 0.50
+    lift_min: 0.0
+    lift_max: 0.045
+    lift_position_tolerance: 0.003
+    lift_motion_timeout_sec: 5.0
+    moving_linear_threshold: 0.04
+    moving_angular_threshold: 0.08
+    wheel_radius: 0.033
+    wheel_separation: 0.207
+    control_rate_hz: 20.0
