@@ -346,7 +346,7 @@ source /opt/ros/lyrical/setup.bash</pre
       <p>
         Copy this project's <code>src</code> folder into
         <code>~/robo_ws</code>. Check that colcon finds the
-        <code>robo_bot</code> package.
+        <code>robo_description</code> and <code>robo_bringup</code> packages.
       </p>
       <pre>
 cd ~/robo_ws
@@ -370,15 +370,16 @@ source install/setup.bash</pre
         <code>~/robo_ws/install/setup.bash</code>.
       </p>
       <h2>04 &nbsp; Inspect Robo in RViz or Gazebo</h2>
-      <pre>ros2 launch robo_bot bringup.launch.py rviz:=true</pre>
+      <pre>ros2 launch robo_bringup bringup.launch.py mode:=visualization</pre>
       <p>Start the furnished room simulation in Gazebo.</p>
-      <pre>ros2 launch robo_bot bringup.launch.py sim:=true</pre>
+      <pre>ros2 launch robo_bringup bringup.launch.py mode:=manual</pre>
       <h2>05 &nbsp; Connect the dashboard</h2>
       <p>With Gazebo running, start the local web control relay in another terminal.</p>
-      <pre>ros2 launch robo_bot web_control.launch.py</pre>
+      <pre>ros2 launch robo_web_bridge web_control.launch.py</pre>
       <p>Open <a href="#dashboard">Dashboard</a> and connect to <code>ws://127.0.0.1:9090</code>.
         Enter the robot namespace if the simulation uses one. Enable drive, hold a direction and release to stop.
         The plate travels from 0 to 45 mm. The LiDAR view is robot-relative.</p>
+      <p>From another device, open the hosted dashboard and sign in to connect through the protected Internet bridge.</p>
       <p>The <a href="#simulation">browser simulation</a> uses MuJoCo with simplified collision geometry on an empty floor.</p>
     </article>
     <article id="about" hidden>
@@ -392,7 +393,7 @@ source install/setup.bash</pre
           with a lifting top plate, YDLIDAR X2, stereo cameras and a downward-facing IR module.
           The explorer uses the same CAD meshes and joint transforms as the ROS package.
         </p>
-        <p>I maintain the <code>robo_bot</code> package for ROS 2 Lyrical.</p>
+        <p>I maintain the Robo workspace for ROS 2 Lyrical.</p>
         <a href="#home" class="link"
           >Explore Robo <i data-lucide="arrow-up-right"></i
         ></a>
@@ -408,7 +409,7 @@ source install/setup.bash</pre
         Robo is a compact ROS 2 Lyrical mobile robot with two driven wheels,
         front and rear ball casters and a lifting top plate.
       </p>
-      <h3>robo_bot</h3>
+      <h3>robo_description</h3>
       <p>
         The viewer expands <code>urdf/robo.urdf.xacro</code> and loads its CAD meshes.
         Changes to the robot source are reflected by the development server.

@@ -38,6 +38,13 @@ See [commands.md](commands.md) for build, test, manual simulation, SLAM mapping,
 - `colcon test --packages-select robo_bringup` after adding `slam_map_sync.py` (`1 test, 0 errors, 0 failures, 0 skipped`).
 - Added center Raspberry Pi Camera Module 3 Wide sensor (`camera_center_link` / `/camera/center/image_raw`, `1280x720`, `102°` H-FOV, `0.05 m` near clip) inside `robo_description/urdf/sensors/stereo_camera.xacro`, bridged in `robo_gazebo/launch/gazebo.launch.py`, and lowered/resized `docking_station` `aruco_marker_visual` to `z = 0.075 m`, `0.09 m × 0.09 m` (`75 mm` marker + `7.5 mm` border) in `robo_gazebo/models/docking_station/model.sdf`. Verified `colcon test --packages-select robo_bringup` (`1 test, 0 errors, 0 failures, 0 skipped`) and `/camera/center/camera_info` (`1280x720`, `fx=518.26`).
 
+## Remote dashboard account and deployment
+
+- Public explorer and browser simulation remain accessible at [robo.hitesh.sbs](https://robo.hitesh.sbs/). The live dashboard uses the [account gate](website/remote-access.js) and Cloudflare Access authenticated WebSocket at `wss://bridge.hitesh.sbs`.
+- The local user services `robo-bridge-tunnel.service` and `robo-bridge-session.service` are configured and running. The account helper, [website/access-session.py](website/access-session.py), serves the protected `/login` and `/session` routes on loopback port 9091, while the ROS bridge remains on port 9090. Start simulation and web relay with `ros2 launch robo_bringup bringup.launch.py mode:=manual web_control:=true`. See [website/README.md](website/README.md) for login and service commands.
+- Updated [.vercelignore](.vercelignore) to include `robo_description/urdf`, `robo_description/meshes` and `robo_gazebo/worlds/empty.sdf` after the package split. Verified clean `npm ci --include=dev --no-audit --no-fund` and `npm run build:vercel` in a temporary deployment-filtered tree.
+- Verified the account helper's login redirect and session response with synthetic identity headers, the local and mocked browser access tests, four live tunnel connectors, and unauthenticated requests to the protected bridge, login and session routes redirecting to Cloudflare Access. Google identity-provider setup and an authenticated remote browser drive remain unverified. The live Access login currently offers email codes.
+
 ## Unverified / open items
 
 - Full multi-waypoint long-distance Nav2 obstacle-avoidance completion run (and live GUI RViz/Gazebo visual inspection) remains unverified in this headless session (goal acceptance, mode transition, and cancellation were verified).

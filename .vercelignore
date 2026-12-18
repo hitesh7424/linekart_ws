@@ -3,13 +3,15 @@
 !/vercel.json
 !/src/
 /src/*
-!/src/robo_bot/
-/src/robo_bot/*
-!/src/robo_bot/urdf/
-!/src/robo_bot/meshes/
-!/src/robo_bot/worlds/
-/src/robo_bot/worlds/*
-!/src/robo_bot/worlds/empty.sdf
+!/src/robo_description/
+/src/robo_description/*
+!/src/robo_description/urdf/
+!/src/robo_description/meshes/
+!/src/robo_gazebo/
+/src/robo_gazebo/*
+!/src/robo_gazebo/worlds/
+/src/robo_gazebo/worlds/*
+!/src/robo_gazebo/worlds/empty.sdf
 !/website/
 /website/node_modules/
 /website/dist/
@@ -19,3 +21,4 @@
 /website/test-dashboard.mjs
 /website/README.md
 /website/offline.mjs
+/website/access-session.py
